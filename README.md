@@ -14,8 +14,8 @@
 [![Hyprland](https://img.shields.io/badge/Hyprland-blue?style=flat-square)](https://hyprland.org/)
 [![GTK4](https://img.shields.io/badge/GTK4-4A86CF?style=flat-square&logo=gtk&logoColor=white)](https://gtk.org/)
 [![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)](https://python.org/)
-[![Stars](https://img.shields.io/github/stars/AymanLyesri/archeclipse?style=social)](https://github.com/AymanLyesri/ArchEclipse/stargazers)
-[![Issues](https://img.shields.io/github/issues/AymanLyesri/ArchEclipse?style=flat-square)](https://github.com/AymanLyesri/ArchEclipse/issues)
+[![Stars](https://img.shields.io/github/stars/EvansOgala/ArchEclipse-AGS-Revived?style=social)](https://github.com/EvansOgala/ArchEclipse-AGS-Revived/stargazers)
+[![Issues](https://img.shields.io/github/issues/EvansOgala/ArchEclipse-AGS-Revived?style=flat-square)](https://github.com/EvansOgala/ArchEclipse-AGS-Revived/issues)
 
 </div>
 
@@ -180,6 +180,8 @@ A custom-built launcher written in GTK4/TS replacing Rofi entirely, with built-i
 
 **Right Panel** — Configurable layout with swappable widgets: media player, notification history, calendar, script runner, crypto portfolio viewer, and an anime image viewer powered by the [Danbooru](https://danbooru.donmai.us) and [Gelbooru](https://gelbooru.com) APIs.
 
+The scheduled task widget uses per-user systemd timers for daily and one-time commands, so schedules keep running after the panel closes.
+
 **Left Panel** — Power-user tools: an integrated chatbot (multi-API), a booru image browser, a manga reader ([MangaDex](https://mangadex.org/) API, WIP), live keybinds reference, and a Hyprland/Ags settings panel.
 
 ### Installer & Updater
@@ -213,7 +215,7 @@ Applications launch automatically into their designated workspaces at login.
 ### One-line Install
 
 ```bash
-python3 <(curl -fsSL https://raw.githubusercontent.com/AymanLyesri/ArchEclipse/refs/heads/master/.config/hypr/maintenance/install.py)
+python3 <(curl -fsSL https://raw.githubusercontent.com/EvansOgala/ArchEclipse-AGS-Revived/refs/heads/main/.config/hypr/maintenance/install.py)
 ```
 
 ### Update
@@ -231,7 +233,7 @@ archeclipse
 - **Custom wallpapers:** `$HOME/.config/wallpapers/custom`
 - **Custom Hyprland config:** `$HOME/.config/hypr/configs/custom`
 - **Laptop users:** Install `upower` for battery monitoring
-- **Full keybinds reference:** [keybinds.conf](https://github.com/AymanLyesri/ArchEclipse/blob/master/.config/hypr/configs/keybinds.conf) or via the Left Panel in-environment
+- **Full keybinds reference:** [bind.lua](https://github.com/EvansOgala/ArchEclipse-AGS-Revived/blob/main/.config/hypr/config/bind.lua) or via the Left Panel in-environment
 
 ---
 
@@ -241,7 +243,7 @@ archeclipse
 - [ ] Gaming performance optimization _(in progress)_
 - [ ] Continuous polish and refinement _(ongoing)_
 
-Issues, suggestions, and feature requests are always welcome — [open one here](https://github.com/AymanLyesri/ArchEclipse/issues).
+Issues, suggestions, and feature requests are always welcome — [open one here](https://github.com/EvansOgala/ArchEclipse-AGS-Revived/issues).
 
 ---
 

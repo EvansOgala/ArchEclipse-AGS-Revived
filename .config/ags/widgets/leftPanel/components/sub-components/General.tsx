@@ -1,6 +1,6 @@
 import { Gtk } from "ags/gtk4";
 import { createState, For, With, onCleanup } from "ags";
-import { execAsync, exec } from "ags/process";
+import { execAsync } from "ags/process";
 import { notify } from "../../../../utils/notification";
 import GLib from "gi://GLib";
 
@@ -18,30 +18,48 @@ const GeneralInfo = () => {
   const [isUpdating, setIsUpdating] = createState(false);
   const [updateStatus, setUpdateStatus] = createState("");
 
-  // Path to the root of the Git repository (user's home folder)
-  const repoDir = GLib.getenv("HOME") || GLib.get_home_dir();
+  const homeDir = GLib.getenv("HOME") || GLib.get_home_dir();
+  const forkUrl = "https://github.com/EvansOgala/ArchEclipse-AGS-Revived.git";
+
+  const findForkCheckout = async () => {
+    for (const candidate of [`${homeDir}/ArchEclipse`, homeDir]) {
+      try {
+        const remote = await execAsync([
+          "git",
+          "-C",
+          candidate,
+          "remote",
+          "get-url",
+          "origin",
+        ]);
+        if (remote.trim().replace(/\.git$/, "") === forkUrl.replace(/\.git$/, ""))
+          return candidate;
+      } catch {}
+    }
+    throw new Error("Could not find the ArchEclipse-AGS-Revived checkout");
+  };
 
   const checkVersions = async () => {
     setIsCheckingVersion(true);
     try {
-      // Safely read the list of available remote repositories
-      const remotesOutput = exec(`git -C ${repoDir} remote`) || "";
-      const remotes = remotesOutput.trim().split(/\s+/);
-      const trackingRemote = remotes.includes("upstream") ? "upstream" : "origin";
+      const repoDir = await findForkCheckout();
 
       // Get the local commit hash
-      const localHash = exec(
-        `git -C ${repoDir} rev-parse --short HEAD`,
+      const localHash = (
+        await execAsync(["git", "-C", repoDir, "rev-parse", "--short", "HEAD"])
       ).trim();
       setCurrentVersion(localHash);
 
-      // Request changes from the correct remote
-      await execAsync(`git -C ${repoDir} fetch ${trackingRemote} master`);
+      await execAsync(["git", "-C", repoDir, "fetch", forkUrl, "main"]);
       
-      // Get the hash of the remote commit
-      const remoteHash = await execAsync(
-        `git -C ${repoDir} rev-parse --short ${trackingRemote}/master`,
-      );
+      const remoteHash = await execAsync([
+        "git",
+        "-C",
+        repoDir,
+        "rev-parse",
+        "--short",
+        "FETCH_HEAD",
+      ]);
       setRemoteVersion(remoteHash.trim());
       setUpdateStatus("");
     } catch (e) {
@@ -84,12 +102,12 @@ const GeneralInfo = () => {
   const links = [
     {
       description: "GitHub Repository",
-      url: "https://github.com/AymanLyesri/ArchEclipse",
+      url: "https://github.com/EvansOgala/ArchEclipse-AGS-Revived",
       icon: "",
     },
     {
       description: "Issues Tracker",
-      url: "https://github.com/AymanLyesri/ArchEclipse/issues",
+      url: "https://github.com/EvansOgala/ArchEclipse-AGS-Revived/issues",
       icon: "",
     },
     {
@@ -115,7 +133,7 @@ const GeneralInfo = () => {
           class={"config-stars"}
           $={(self) => {
             execAsync(
-              `bash -c "curl -s https://api.github.com/repos/AymanLyesri/ArchEclipse | jq '.stargazers_count'"`,
+              `bash -c "curl -s https://api.github.com/repos/EvansOgala/ArchEclipse-AGS-Revived | jq '.stargazers_count'"`,
             ).then((result) => {
               const stars = result.trim();
               self.label = `  ${stars}`;

@@ -86,11 +86,7 @@ source <(fzf --zsh)
 
 # Configuration Update
 archeclipse() {
-    if [[ "$1" == "dev" ]]; then
-        python3 <(curl -fsSL https://raw.githubusercontent.com/AymanLyesri/hyprland-conf/refs/heads/dev/.config/hypr/maintenance/update.py) dev
-    else
-        python3 <(curl -fsSL https://raw.githubusercontent.com/AymanLyesri/hyprland-conf/refs/heads/master/.config/hypr/maintenance/update.py)
-    fi
+    python3 <(curl -fsSL https://raw.githubusercontent.com/EvansOgala/ArchEclipse-AGS-Revived/refs/heads/main/.config/hypr/maintenance/update.py) "$@"
 }
 
 alias plugins="$HOME/.config/hypr/maintenance/components/plugins.py"

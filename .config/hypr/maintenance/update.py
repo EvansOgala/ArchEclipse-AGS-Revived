@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any
 
 COUNTER_URL = "https://personal-counter-two.vercel.app/api/increment?workspace=archeclipse&counter=update"
-REPO_URL = "https://github.com/AymanLyesri/ArchEclipse.git"
+REPO_URL = "https://github.com/EvansOgala/ArchEclipse-AGS-Revived.git"
 
 
 def run_cmd(
@@ -221,7 +221,7 @@ def main() -> None:
     run_cmd(["sudo", "-v"])
     run_cmd(["curl", "-s", "-o", "/dev/null", COUNTER_URL], check=False)
 
-    branch = sys.argv[1] if len(sys.argv) > 1 else "master"
+    branch = sys.argv[1] if len(sys.argv) > 1 else "main"
     repo_dir = Path.home()
 
     print("")

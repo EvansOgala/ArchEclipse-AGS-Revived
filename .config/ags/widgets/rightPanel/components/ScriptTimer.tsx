@@ -3,320 +3,167 @@ import { Accessor, createState, For, With } from "ags";
 import { execAsync } from "ags/process";
 import { globalTransition } from "../../../variables";
 import { notify } from "../../../utils/notification";
-import { readJSONFile, writeJSONFile } from "../../../utils/json";
 import { Eventbox } from "../../Custom/Eventbox";
 import GLib from "gi://GLib";
+import Pango from "gi://Pango";
 
-// Interfaces
 interface ScriptTask {
   id: string;
   name: string;
   command: string;
-  time: string; // HH:MM format
-  type: boolean; // true for daily, false for one-time
+  time: string;
+  repeat: "daily" | "once";
   active: boolean;
-  nextRun?: number; // timestamp
+  nextRun: number;
 }
 
-// Predefined commands
-const predefinedCommands = [
-  {
-    label: "🔔 Notification",
-    command: "notify-send 'Timer Alert' 'Scheduled task executed'",
-  },
-  { label: "🔒 Lock Screen", command: "hyprlock" },
-  { label: "💤 Suspend", command: "systemctl suspend" },
-  { label: "🔄 Reboot", command: "reboot" },
-  { label: "⚡ Shutdown", command: "shutdown -h now" },
-];
-
-// Variables
+const helperPath = `${GLib.get_home_dir()}/.config/ags/scripts/script-timer.py`;
 const [scriptTasks, setScriptTasks] = createState<ScriptTask[]>([]);
 const [showAddForm, setShowAddForm] = createState(false);
 const [editingTask, setEditingTask] = createState<ScriptTask | null>(null);
 
-// Storage functions
-const saveTasksToFile = async (tasks: ScriptTask[]) => {
-  try {
-    await execAsync(
-      `mkdir -p  ${GLib.get_home_dir()}/.config/ags/cache/script-timer`,
-    );
-    writeJSONFile(
-      `${GLib.get_home_dir()}/.config/ags/cache/script-timer/tasks.json`,
-      tasks,
-    );
-  } catch (error) {
-    console.error("Failed to save tasks:", error);
-  }
-};
+const predefinedCommands = [
+  { label: "🔔 Send notification", command: "notify-send 'Timer' 'Scheduled task ran'" },
+  { label: "🔒 Lock screen", command: "hyprlock" },
+];
 
-const loadTasksFromFile = async (): Promise<ScriptTask[]> => {
-  try {
-    const result = readJSONFile(
-      `${GLib.get_home_dir()}/.config/ags/cache/script-timer/tasks.json`,
-    );
-    return Array.isArray(result) ? result : [];
-  } catch (error) {
-    console.error("Failed to load tasks:", error);
-    return [];
-  }
-};
+async function runHelper(args: string[]): Promise<ScriptTask[]> {
+  const output = await execAsync(["python3", helperPath, ...args]);
+  const tasks = JSON.parse(output) as ScriptTask[];
+  setScriptTasks(tasks);
+  return tasks;
+}
 
-// Task execution
-const executeTask = async (task: ScriptTask) => {
+async function refreshTasks() {
   try {
-    await execAsync(`bash -c "${task.command}"`);
-    notify({ summary: "Script Timer", body: `Task "${task.name}" executed` });
-
-    if (task.type === false) {
-      // Remove one-time tasks after execution
-      const updatedTasks = scriptTasks.get().filter((t) => t.id !== task.id);
-      setScriptTasks(updatedTasks);
-      saveTasksToFile(updatedTasks);
-    } else {
-      // Schedule next daily execution
-      updateNextRun(task);
-    }
+    await runHelper(["list"]);
   } catch (error) {
     notify({
-      summary: "Script Timer Error",
-      body: `Failed to execute "${task.name}"`,
+      summary: "Scheduled Tasks",
+      body: error instanceof Error ? error.message : String(error),
     });
   }
-};
+}
 
-// Calculate next run time
-const updateNextRun = (task: ScriptTask) => {
-  const [hours, minutes] = task.time.split(":").map(Number);
-  const now = new Date();
-  const nextRun = new Date();
-  nextRun.setHours(hours, minutes, 0, 0);
-
-  // If the scheduled time has already passed today, schedule for tomorrow
-  if (nextRun <= now) {
-    nextRun.setDate(nextRun.getDate() + 1);
+async function updateTasks(args: string[], action: string): Promise<boolean> {
+  try {
+    await runHelper(args);
+    notify({ summary: "Scheduled Tasks", body: action });
+    return true;
+  } catch (error) {
+    notify({
+      summary: "Scheduled Tasks",
+      body: error instanceof Error ? error.message : String(error),
+    });
+    return false;
   }
+}
 
-  task.nextRun = nextRun.getTime();
-  return task;
-};
-
-// Timer check interval
-const checkTasks = () => {
-  const now = Date.now();
-  const tasks = scriptTasks.get();
-
-  tasks.forEach((task) => {
-    if (task.active && task.nextRun && task.nextRun <= now) {
-      executeTask(task);
-    }
-  });
-};
-
-// Task form component
 const TaskForm = ({
   task,
-  isEdit = false,
+  onCancel,
 }: {
   task?: ScriptTask;
-  isEdit?: boolean;
+  onCancel: () => void;
 }) => {
   const [nameEntry, setNameEntry] = createState(task?.name || "");
   const [timeEntry, setTimeEntry] = createState(task?.time || "12:00");
-  const [taskType, setTaskType] = createState<boolean>(task?.type || true);
+  const [daily, setDaily] = createState(task?.repeat !== "once");
   const [commandEntry, setCommandEntry] = createState(task?.command || "");
-  const [showSuggestions, setShowSuggestions] = createState(false);
 
-  const updateSuggestions = (input: string) => {
-    const hasMatch = predefinedCommands.some((cmd) =>
-      cmd.label.toLowerCase().includes(input.toLowerCase()),
+  const saveTask = async () => {
+    const id = task?.id || GLib.uuid_string_random();
+    const saved = await updateTasks(
+      [
+        "save",
+        `--id=${id}`,
+        `--name=${nameEntry.get().trim()}`,
+        `--time=${timeEntry.get().trim()}`,
+        `--repeat=${daily.get() ? "daily" : "once"}`,
+        `--command=${commandEntry.get().trim()}`,
+      ],
+      task ? "Task updated" : "Task scheduled",
     );
-    setShowSuggestions(input.trim().length > 0 && hasMatch);
-  };
-
-  const selectCommand = (command: string) => {
-    setCommandEntry(command);
-    setShowSuggestions(false);
-  };
-
-  const saveTask = () => {
-    const name = nameEntry.get().trim();
-    const command = commandEntry.get().trim();
-    const time = timeEntry.get();
-
-    if (!name || !command || !time.match(/^\d{2}:\d{2}$/)) {
-      notify({
-        summary: "Script Timer",
-        body: "Please fill all fields correctly",
-      });
-      return;
+    if (saved) {
+      setShowAddForm(false);
+      setEditingTask(null);
     }
-
-    const newTask: ScriptTask = {
-      id: task?.id || Date.now().toString(),
-      name,
-      command,
-      time,
-      type: taskType.get(),
-      active: true,
-    };
-
-    updateNextRun(newTask);
-    const tasks = scriptTasks.get();
-    const updatedTasks = isEdit
-      ? tasks.map((t) => (t.id === task!.id ? newTask : t))
-      : [...tasks, newTask];
-
-    setScriptTasks(updatedTasks);
-    saveTasksToFile(updatedTasks);
-    setShowAddForm(false);
-    setEditingTask(null);
-  };
-
-  const cancelForm = () => {
-    setShowAddForm(false);
-    setEditingTask(null);
   };
 
   return (
-    <box
-      class="form-container"
-      orientation={Gtk.Orientation.VERTICAL}
-      spacing={8}
-    >
+    <box class="form-container" orientation={Gtk.Orientation.VERTICAL} spacing={8}>
       <entry
         text={nameEntry}
-        placeholderText="Enter task name"
+        placeholderText="Task name"
         $={(self) => {
-          self.connect("changed", (self) => setNameEntry(self.text));
+          self.connect("changed", (entry) => setNameEntry(entry.text));
         }}
       />
-
       <entry
         text={timeEntry}
-        $={(self) => {
-          self.connect("changed", (self) => setTimeEntry(self.text));
-        }}
-        placeholderText="HH:MM (24-hour format)"
+        placeholderText="Time (24-hour, HH:MM)"
         maxLength={5}
+        $={(self) => {
+          self.connect("changed", (entry) => setTimeEntry(entry.text));
+        }}
       />
-
-      <box orientation={Gtk.Orientation.VERTICAL}>
-        <entry
-          text={commandEntry}
-          $={(self) => {
-            self.connect("changed", (self) => {
-              setCommandEntry(self.text);
-              updateSuggestions(self.text);
-            });
-          }}
-          placeholderText="Enter command or select preset"
-        />
-        <revealer
-          revealChild={showSuggestions}
-          transitionType={Gtk.RevealerTransitionType.SWING_DOWN}
-          transitionDuration={globalTransition}
-        >
-          <box
-            class="suggestions"
-            orientation={Gtk.Orientation.VERTICAL}
-            spacing={2}
-          >
-            {predefinedCommands
-              .filter((cmd) =>
-                cmd.label
-                  .toLowerCase()
-                  .includes(commandEntry.get().toLowerCase()),
-              )
-              .map((cmd) => (
-                <button
-                  class="suggestion"
-                  label={cmd.label}
-                  onClicked={() => selectCommand(cmd.command)}
-                />
-              ))}
-          </box>
-        </revealer>
+      <entry
+        text={commandEntry}
+        placeholderText="Command to run as your user"
+        $={(self) => {
+          self.connect("changed", (entry) => setCommandEntry(entry.text));
+        }}
+      />
+      <label
+        class="task-help"
+        xalign={0}
+        wrap
+        label="Commands run without an interactive password prompt. Review the command before scheduling it."
+      />
+      <box class="suggestions" orientation={Gtk.Orientation.VERTICAL} spacing={3}>
+        {predefinedCommands.map((preset) => (
+          <button
+            class="suggestion"
+            label={preset.label}
+            onClicked={() => setCommandEntry(preset.command)}
+          />
+        ))}
       </box>
-
       <box class="task-type-selector" spacing={8}>
         <togglebutton
           label="Daily"
-          active={taskType((type) => type === true)}
+          active={daily((value) => value)}
           onToggled={(self) => {
-            if (self.active) {
-              setTaskType(true);
-            }
+            if (self.active) setDaily(true);
           }}
         />
         <togglebutton
           label="One-time"
-          active={taskType((type) => type === false)}
+          active={daily((value) => !value)}
           onToggled={(self) => {
-            if (self.active) {
-              setTaskType(false);
-            }
+            if (self.active) setDaily(false);
           }}
         />
       </box>
-
       <box class="form-actions" spacing={8}>
         <button
           class="success"
-          label={isEdit ? "✓ Update" : "+ Add Task"}
+          label={task ? "✓ Update" : "+ Schedule"}
           onClicked={saveTask}
           hexpand
         />
-        <button class="danger" label="✕ Cancel" onClicked={cancelForm} />
+        <button class="danger" label="✕ Cancel" onClicked={onCancel} />
       </box>
     </box>
   );
 };
 
-// Task item component
 const TaskItem = ({ task }: { task: ScriptTask }) => {
   const [isHovered, setIsHovered] = createState(false);
-
-  const formatNextRun = () => {
-    if (!task.nextRun) return "Not scheduled";
+  const scheduleLabel = () => {
+    if (task.repeat === "daily") return `Daily · ${task.time}`;
     const date = new Date(task.nextRun);
-    const now = new Date();
-    const isToday = date.toDateString() === now.toDateString();
-
-    if (isToday) {
-      return `Today, ${date.toLocaleTimeString("en-US", {
-        hour: "2-digit",
-        minute: "2-digit",
-        hour12: false,
-      })}`;
-    }
-
-    return date.toLocaleString("en-US", {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-      month: "short",
-      day: "numeric",
-    });
-  };
-
-  const deleteTask = () => {
-    const updatedTasks = scriptTasks.get().filter((t) => t.id !== task.id);
-    setScriptTasks(updatedTasks);
-    saveTasksToFile(updatedTasks);
-  };
-
-  const toggleTask = () => {
-    const updatedTasks = scriptTasks
-      .get()
-      .map((t) => (t.id === task.id ? { ...t, active: !t.active } : t));
-    setScriptTasks(updatedTasks);
-    saveTasksToFile(updatedTasks);
-  };
-
-  const editTask = () => {
-    setEditingTask(task);
-    setShowAddForm(true);
+    return `Once · ${date.toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`;
   };
 
   return (
@@ -330,53 +177,53 @@ const TaskItem = ({ task }: { task: ScriptTask }) => {
         orientation={Gtk.Orientation.VERTICAL}
         spacing={6}
       >
-        <box class="task-header">
-          <box class="task-info">
-            <label
-              class="task-name"
-              label={task.name}
-              hexpand
-              halign={Gtk.Align.START}
-            />
-
-            <box spacing={5}>
-              <label class="task-schedule" label={formatNextRun()} />
-              <label class="task-type icon" label={task.type ? "" : "1"} />
-            </box>
+        <box class="task-header" spacing={5}>
+          <box class="task-info" orientation={Gtk.Orientation.VERTICAL} hexpand>
+            <label class="task-name" label={task.name} xalign={0} />
+            <label class="task-schedule" label={scheduleLabel()} xalign={0} />
           </box>
-
           <revealer
             revealChild={isHovered}
             transitionType={Gtk.RevealerTransitionType.SLIDE_LEFT}
             transitionDuration={globalTransition}
           >
-            <box class="task-actions">
+            <box class="task-actions" spacing={4}>
               <togglebutton
                 class={task.active ? "success" : "danger"}
                 active={task.active}
                 label={task.active ? "●" : "○"}
-                onToggled={toggleTask}
+                onToggled={(self) =>
+                  updateTasks(
+                    ["toggle", `--id=${task.id}`, `--active=${self.active}`],
+                    self.active ? "Task enabled" : "Task paused",
+                  )
+                }
               />
-              <button label="✏" onClicked={editTask} />
-              <button label="✕" onClicked={deleteTask} />
+              <button
+                label="✏"
+                onClicked={() => {
+                  setEditingTask(task);
+                  setShowAddForm(true);
+                }}
+              />
+              <button
+                label="✕"
+                onClicked={() => updateTasks(["delete", `--id=${task.id}`], "Task removed")}
+              />
             </box>
           </revealer>
         </box>
-
         <label
           class="task-command"
-          label={
-            task.command.length > 40
-              ? task.command.substring(0, 40) + "..."
-              : task.command
-          }
+          label={task.command.length > 60 ? `${task.command.slice(0, 59)}…` : task.command}
+          xalign={0}
+          ellipsize={Pango.EllipsizeMode.END}
         />
       </box>
     </Eventbox>
   );
 };
 
-// Main component
 const ScriptTimer = ({
   className,
 }: {
@@ -392,46 +239,47 @@ const ScriptTimer = ({
       class={`script-timer module ${className ?? ""}`}
       orientation={Gtk.Orientation.VERTICAL}
       spacing={5}
-      $={(self) => {
-        const intervalId = setInterval(checkTasks, 10000);
-
-        loadTasksFromFile().then((tasks) => {
-          const updatedTasks = tasks.map(updateNextRun);
-          setScriptTasks(updatedTasks);
-        });
-
-        self.connect("destroy", () => {
-          clearInterval(intervalId);
-        });
-      }}
+      $={refreshTasks}
     >
       <box class="header">
-        <label
-          class="title"
-          label="Script Timer"
-          hexpand
-          halign={Gtk.Align.START}
-        />
+        <label class="title" label="Scheduled Tasks" hexpand halign={Gtk.Align.START} />
         <button
           class="add-btn"
           label={showAddForm((show) => (show ? "✕" : "+"))}
           onClicked={toggleForm}
         />
       </box>
-
+      <label
+        class="task-help"
+        xalign={0}
+        wrap
+        label="Runs through your user systemd service, even after the panel closes."
+      />
       <revealer
         revealChild={showAddForm}
         transitionType={Gtk.RevealerTransitionType.SWING_DOWN}
         transitionDuration={globalTransition}
       >
         <With value={editingTask}>
-          {(task) => (task ? TaskForm({ task, isEdit: true }) : TaskForm({}))}
+          {(task) => (
+            <TaskForm
+              task={task || undefined}
+              onCancel={() => {
+                setShowAddForm(false);
+                setEditingTask(null);
+              }}
+            />
+          )}
         </With>
       </revealer>
-
       <scrolledwindow class="task-list" vexpand>
         <box orientation={Gtk.Orientation.VERTICAL} spacing={5}>
-          <For each={scriptTasks}>{(task) => TaskItem({ task })}</For>
+          <label
+            visible={scriptTasks((tasks) => tasks.length === 0)}
+            class="task-help"
+            label="No scheduled tasks yet."
+          />
+          <For each={scriptTasks}>{(task) => <TaskItem task={task} />}</For>
         </box>
       </scrolledwindow>
     </box>

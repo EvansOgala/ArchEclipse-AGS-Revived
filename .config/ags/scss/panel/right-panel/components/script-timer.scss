@@ -10,6 +10,11 @@
     }
   }
 
+  .task-help {
+    color: $foreground-secondary;
+    font-size: 0.9em;
+  }
+
   .form-container {
     @include module;
     background: $background-semi-transparent;
@@ -27,6 +32,8 @@
       margin-top: 4px;
 
       .suggestion {
+        padding: 0.35em 0.5em;
+        border-radius: 5px;
       }
     }
 

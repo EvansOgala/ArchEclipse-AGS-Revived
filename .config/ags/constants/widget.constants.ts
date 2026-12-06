@@ -80,7 +80,7 @@ export const rightPanelWidgetSelectors: WidgetSelector[] = [
     widget: ({ className }: { className?: string | Accessor<string> }) =>
       ScriptTimer({ className }),
 
-    enabled: false,
+    enabled: true,
   },
   {
     name: "Crypto",

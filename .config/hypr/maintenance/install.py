@@ -75,14 +75,14 @@ def parse_branch(argv: list[str]) -> str:
     - `--branch/-b <name>`
     - legacy positional `<branch>` (argv[1])
     - env `ARCHECLIPSE_BRANCH`
-    - default: `master`
+    - default: `main`
     """
     parser = argparse.ArgumentParser(add_help=True)
     parser.add_argument(
         "-b",
         "--branch",
         default=None,
-        help="ArchEclipse git branch to clone (default: master)",
+        help="ArchEclipse git branch to clone (default: main)",
     )
     parser.add_argument(
         "legacy_branch",
@@ -99,7 +99,7 @@ def parse_branch(argv: list[str]) -> str:
         return str(args.legacy_branch)
     if os.environ.get("ARCHECLIPSE_BRANCH"):
         return str(os.environ["ARCHECLIPSE_BRANCH"])
-    return "master"
+    return "main"
 
 
 def main() -> None:
@@ -120,7 +120,7 @@ def main() -> None:
 
     branch = parse_branch(sys.argv)
 
-    print("Cloning ArchEclipse repository (latest commit only)...")
+    print("Cloning ArchEclipse-AGS-Revived repository (latest commit only)...")
     run_cmd(
         [
             "git",
@@ -130,7 +130,7 @@ def main() -> None:
             "--single-branch",
             "--branch",
             branch,
-            "https://github.com/AymanLyesri/ArchEclipse.git",
+            "https://github.com/EvansOgala/ArchEclipse-AGS-Revived.git",
             str(conf_dir),
         ]
     )
