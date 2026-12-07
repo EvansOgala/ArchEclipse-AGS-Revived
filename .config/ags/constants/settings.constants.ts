@@ -324,6 +324,11 @@ export const defaultSettings: Settings = {
   },
   wallpaperSwitcher: {
     category: "defaults/sfw",
+    sorting: "date_added",
+    minimumResolution: "",
+    aspectRatio: "",
+    masonryRows: 2,
+    tileSize: 224,
   },
   apiKeys: {
     openrouter: {

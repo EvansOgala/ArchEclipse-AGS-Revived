@@ -113,6 +113,11 @@ export interface Settings {
   };
   wallpaperSwitcher: {
     category: string;
+    sorting: string;
+    minimumResolution: string;
+    aspectRatio: string;
+    masonryRows: number;
+    tileSize: number;
   };
   apiKeys: {
     openrouter: {

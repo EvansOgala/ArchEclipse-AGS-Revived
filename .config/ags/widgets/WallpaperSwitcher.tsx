@@ -54,6 +54,18 @@ export default ({
   const wallhavenScript = `${GLib.get_home_dir()}/.config/ags/scripts/wallhaven.py`;
   const wallhavenDir = `${GLib.get_home_dir()}/.config/wallpapers/wallhaven`;
   let wallhavenRequestId = 0;
+  const sortingOptions = ["date_added", "relevance", "random", "views", "favorites", "toplist"];
+  const resolutionOptions = ["", "1280x720", "1920x1080", "2560x1440", "3840x2160"];
+  const ratioOptions = ["", "16x9", "16x10", "21x9", "4x3", "1x1", "9x16"];
+  const rowOptions = [1, 2, 3, 4];
+  const tileSizeOptions = [192, 224, 256, 288, 320];
+
+  function cycleSetting(key: "sorting" | "minimumResolution" | "aspectRatio" | "masonryRows" | "tileSize", options: (string | number)[]) {
+    const current = globalSettings.peek().wallpaperSwitcher[key];
+    const index = options.indexOf(current);
+    const next = options[(index + 1 + options.length) % options.length];
+    setGlobalSetting(`wallpaperSwitcher.${key}`, next);
+  }
 
   const [wallpapers, setWallpapers] = createState<Record<string, string[]>>({});
 
@@ -119,6 +131,12 @@ export default ({
         "100",
         "--purity",
         "100",
+        "--sorting",
+        globalSettings.peek().wallpaperSwitcher.sorting || "date_added",
+        "--atleast",
+        globalSettings.peek().wallpaperSwitcher.minimumResolution || "",
+        "--ratios",
+        globalSettings.peek().wallpaperSwitcher.aspectRatio || "",
         "--page",
         String(page),
       ]);
@@ -264,11 +282,20 @@ export default ({
         visible={wallhavenMode((remote) => !remote)}
         hscrollbarPolicy={Gtk.PolicyType.ALWAYS}
         vscrollbarPolicy={Gtk.PolicyType.NEVER}
+        heightRequest={globalSettings(({ wallpaperSwitcher }) => wallpaperSwitcher.masonryRows * (wallpaperSwitcher.tileSize + 8) + 16)}
         hexpand
-        vexpand
       >
         <box halign={Gtk.Align.CENTER}>
-          <box class="all-wallpapers" spacing={5} hexpand>
+          <Gtk.FlowBox
+            class="all-wallpapers"
+            orientation={Gtk.Orientation.VERTICAL}
+            rowSpacing={8}
+            columnSpacing={8}
+            selectionMode={Gtk.SelectionMode.NONE}
+            homogeneous={false}
+            maxChildrenPerLine={globalSettings(({ wallpaperSwitcher }) => wallpaperSwitcher.masonryRows)}
+            hexpand
+          >
             <For each={selectedWallpapers}>
               {(wallpaper) => {
                 const handleLeftClick = (self: Gtk.Button) => {
@@ -382,13 +409,15 @@ export default ({
                     <Picture
                       class="wallpaper"
                       file={toThumbnailPath(wallpaper)}
+                      height={globalSettings(({ wallpaperSwitcher }) => wallpaperSwitcher.tileSize)}
+                      width={globalSettings(({ wallpaperSwitcher }) => Math.round(wallpaperSwitcher.tileSize * 1.6))}
                       info={[wallpaper.split(".").pop() || "unknown"]}
                     ></Picture>
                   </button>
                 ) as Gtk.Widget;
               }}
             </For>
-          </box>
+          </Gtk.FlowBox>
         </box>
       </Gtk.ScrolledWindow>
     );
@@ -652,6 +681,24 @@ export default ({
           }}
         />
         <button
+          class="wallhaven-filter"
+          tooltipText="Cycle Wallhaven sort order"
+          label={globalSettings(({ wallpaperSwitcher }) => wallpaperSwitcher.sorting)((value) => `Sort: ${value}`)}
+          onClicked={() => { cycleSetting("sorting", sortingOptions); searchWallhaven(1); }}
+        />
+        <button
+          class="wallhaven-filter"
+          tooltipText="Cycle minimum image resolution"
+          label={globalSettings(({ wallpaperSwitcher }) => wallpaperSwitcher.minimumResolution)((value) => value || "Any resolution")}
+          onClicked={() => { cycleSetting("minimumResolution", resolutionOptions); searchWallhaven(1); }}
+        />
+        <button
+          class="wallhaven-filter"
+          tooltipText="Cycle aspect ratio"
+          label={globalSettings(({ wallpaperSwitcher }) => wallpaperSwitcher.aspectRatio)((value) => value || "Any ratio")}
+          onClicked={() => { cycleSetting("aspectRatio", ratioOptions); searchWallhaven(1); }}
+        />
+        <button
           class="wallhaven-search"
           label={wallhavenBusy((busy) => (busy ? "Searching…" : "Search"))}
           sensitive={wallhavenBusy((busy) => !busy)}
@@ -682,12 +729,20 @@ export default ({
       <Gtk.ScrolledWindow
         class="wallhaven-results"
         visible={wallhavenMode((remote) => remote)}
-        hscrollbarPolicy={Gtk.PolicyType.AUTOMATIC}
+        hscrollbarPolicy={Gtk.PolicyType.ALWAYS}
         vscrollbarPolicy={Gtk.PolicyType.NEVER}
+        heightRequest={globalSettings(({ wallpaperSwitcher }) => wallpaperSwitcher.masonryRows * (wallpaperSwitcher.tileSize + 48) + 16)}
         hexpand
-        vexpand
       >
-        <box class="wallhaven-results-row" spacing={8}>
+        <Gtk.FlowBox
+          class="wallhaven-results-row"
+          orientation={Gtk.Orientation.VERTICAL}
+          rowSpacing={8}
+          columnSpacing={8}
+          selectionMode={Gtk.SelectionMode.NONE}
+          homogeneous={false}
+          maxChildrenPerLine={globalSettings(({ wallpaperSwitcher }) => wallpaperSwitcher.masonryRows)}
+        >
           <label
             visible={wallhavenBusy((busy) => busy)}
             class="wallhaven-empty"
@@ -716,6 +771,12 @@ export default ({
                     <Picture
                       class="wallhaven-thumbnail"
                       file={item.thumbnail}
+                      height={globalSettings(({ wallpaperSwitcher }) => wallpaperSwitcher.tileSize)}
+                      width={globalSettings(({ wallpaperSwitcher }) => {
+                        const [width, height] = String(item.resolution || "16:9").split(/[:x]/).map(Number);
+                        const ratio = width > 0 && height > 0 ? width / height : 16 / 9;
+                        return Math.round(wallpaperSwitcher.tileSize * Math.min(2.4, Math.max(0.65, ratio)));
+                      })}
                       info={[item.resolution || "Wallhaven", item.id]}
                     />
                   ) : (
@@ -734,7 +795,7 @@ export default ({
               </button>
             )}
           </For>
-        </box>
+        </Gtk.FlowBox>
       </Gtk.ScrolledWindow>
     );
 
@@ -752,6 +813,18 @@ export default ({
         {randomButton}
         {resetButton}
         {addWallpaper}
+        <button
+          class="gallery-setting"
+          tooltipText="Change the number of wallpaper rows"
+          label={globalSettings(({ wallpaperSwitcher }) => wallpaperSwitcher.masonryRows)((value) => `${value} rows`)}
+          onClicked={() => cycleSetting("masonryRows", rowOptions)}
+        />
+        <button
+          class="gallery-setting"
+          tooltipText="Change wallpaper tile height"
+          label={globalSettings(({ wallpaperSwitcher }) => wallpaperSwitcher.tileSize)((value) => `${value}px tiles`)}
+          onClicked={() => cycleSetting("tileSize", tileSizeOptions)}
+        />
         <Progress
           status={progressStatus}
           transitionType={Gtk.RevealerTransitionType.SWING_RIGHT}
@@ -791,6 +864,10 @@ export default ({
       $={async (self) => {
         setup(self);
         (self as any).monitorName = monitorName;
+        // Existing installs may have the earlier compact tile sizes saved.
+        if (globalSettings.peek().wallpaperSwitcher.tileSize < 192) {
+          setGlobalSetting("wallpaperSwitcher.tileSize", 192);
+        }
         FetchWallpapers();
         FetchCurrentWallpapers(monitorName);
 
