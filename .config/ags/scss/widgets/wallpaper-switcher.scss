@@ -1,6 +1,55 @@
 .wallpaper-switcher {
   @include module;
 
+  .wallhaven-controls {
+    padding: 4px 8px;
+    background: $background-semi-transparent;
+    border-radius: 8px;
+
+    .wallhaven-query {
+      min-width: 220px;
+    }
+  }
+
+  .wallhaven-results-row {
+    padding: 4px;
+  }
+
+  .wallhaven-empty {
+    color: $foreground-secondary;
+    padding: 20px;
+  }
+
+  .wallhaven-result {
+    background: $background-semi-transparent;
+    border: none;
+    border-radius: 8px;
+    padding: 6px;
+    min-width: 190px;
+    min-height: 145px;
+
+    &:hover {
+      background: $background-secondary;
+    }
+  }
+
+  .wallhaven-thumbnail {
+    min-width: 180px;
+    min-height: 120px;
+    border-radius: 6px;
+  }
+
+  .wallhaven-result-label {
+    color: $foreground-secondary;
+    font-size: 0.85em;
+  }
+
+  .wallhaven-placeholder {
+    color: $foreground-secondary;
+    min-width: 180px;
+    min-height: 120px;
+  }
+
   .wallpaper {
     border-radius: 10px;
   }

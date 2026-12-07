@@ -19,6 +19,7 @@ import { Gdk } from "ags/gtk4";
 import { formatKiloBytes } from "../utils/bytes";
 import { readJson } from "../utils/json";
 import GLib from "gi://GLib";
+import Pango from "gi://Pango";
 
 export function toThumbnailPath(file: string) {
   return file
@@ -43,6 +44,16 @@ export default ({
 
   const targetTypes = ["workspace", "sddm", "lockscreen"];
   const [targetType, setTargetType] = createState<string>("workspace");
+  const [wallhavenMode, setWallhavenMode] = createState(false);
+  const [wallhavenQuery, setWallhavenQuery] = createState("");
+  const [wallhavenResults, setWallhavenResults] = createState<any[]>([]);
+  const [wallhavenPage, setWallhavenPage] = createState(1);
+  const [wallhavenLastPage, setWallhavenLastPage] = createState(1);
+  const [wallhavenBusy, setWallhavenBusy] = createState(false);
+  const [wallhavenDownloadId, setWallhavenDownloadId] = createState("");
+  const wallhavenScript = `${GLib.get_home_dir()}/.config/ags/scripts/wallhaven.py`;
+  const wallhavenDir = `${GLib.get_home_dir()}/.config/wallpapers/wallhaven`;
+  let wallhavenRequestId = 0;
 
   const [wallpapers, setWallpapers] = createState<Record<string, string[]>>({});
 
@@ -88,6 +99,109 @@ export default ({
     } catch (err) {
       notify({ summary: "Error", body: String(err) });
       print("Error fetching current wallpapers: " + String(err));
+    }
+  }
+
+  async function searchWallhaven(page = 1) {
+    const requestId = ++wallhavenRequestId;
+    setWallhavenMode(true);
+    setWallhavenPage(page);
+    setWallhavenBusy(true);
+    setProgressStatus("loading");
+    try {
+      const output = await execAsync([
+        "python3",
+        wallhavenScript,
+        "--search",
+        "--q",
+        wallhavenQuery.peek().trim(),
+        "--categories",
+        "100",
+        "--purity",
+        "100",
+        "--page",
+        String(page),
+      ]);
+      if (requestId !== wallhavenRequestId) return;
+      const payload = JSON.parse(output);
+      setWallhavenResults(Array.isArray(payload.data) ? payload.data : []);
+      setWallhavenLastPage(Math.max(1, Number(payload.meta?.last_page) || 1));
+      setProgressStatus("success");
+    } catch (error) {
+      if (requestId === wallhavenRequestId) {
+        setWallhavenResults([]);
+        setProgressStatus("error");
+        notify({ summary: "Wallhaven search failed", body: String(error) });
+      }
+    } finally {
+      if (requestId === wallhavenRequestId) setWallhavenBusy(false);
+    }
+  }
+
+  async function applyWallpaperPath(wallpaper: string) {
+    const command = {
+      sddm: [
+        "pkexec",
+        "bash",
+        "-c",
+        'sed -i "s|^background=.*|background=$1|" /usr/share/sddm/themes/where_is_my_sddm_theme/theme.conf',
+        "ags-wallpaper",
+        wallpaper,
+      ],
+      lockscreen: [
+        "bash",
+        "-c",
+        'mkdir -p "$HOME/.config/wallpapers/lockscreen" && cp -- "$1" "$HOME/.config/wallpapers/lockscreen/wallpaper"',
+        "ags-wallpaper",
+        wallpaper,
+      ],
+      workspace: [
+        `${GLib.get_home_dir()}/.config/hypr/wallpaper-daemon/set-wallpaper.sh`,
+        String(selectedWorkspaceId.peek()),
+        monitorName,
+        wallpaper,
+      ],
+    }[targetType.peek()];
+
+    if (!command) throw new Error("Unknown wallpaper target");
+    await execAsync(command);
+    await FetchCurrentWallpapers(monitorName);
+  }
+
+  async function saveWallhavenWallpaper(item: any, apply: boolean) {
+    if (!item || wallhavenDownloadId.peek() !== "") return;
+    const filename = String(item.full || "").split("/").pop() || `${item.id}.jpg`;
+    if (!/^[a-zA-Z0-9._-]+$/.test(filename)) {
+      notify({ summary: "Wallhaven", body: "The wallpaper filename was invalid." });
+      return;
+    }
+    setWallhavenDownloadId(item.id);
+    setProgressStatus("loading");
+    try {
+      const output = await execAsync([
+        "python3",
+        wallhavenScript,
+        "--download",
+        String(item.id),
+        "--dest",
+        `${wallhavenDir}/${filename}`,
+        "--full-url",
+        String(item.full || ""),
+      ]);
+      const path = JSON.parse(output).path as string;
+      await FetchWallpapers();
+      if (apply) {
+        await applyWallpaperPath(path);
+        notify({ summary: "Wallpaper applied", body: String(item.id) });
+      } else {
+        notify({ summary: "Wallpaper saved", body: "Saved to the wallhaven folder." });
+      }
+      setProgressStatus("success");
+    } catch (error) {
+      setProgressStatus("error");
+      notify({ summary: "Wallhaven download failed", body: String(error) });
+    } finally {
+      setWallhavenDownloadId("");
     }
   }
 
@@ -147,6 +261,7 @@ export default ({
 
     const allWallpapersDisplay = (
       <Gtk.ScrolledWindow
+        visible={wallhavenMode((remote) => !remote)}
         hscrollbarPolicy={Gtk.PolicyType.ALWAYS}
         vscrollbarPolicy={Gtk.PolicyType.NEVER}
         hexpand
@@ -478,8 +593,10 @@ export default ({
     const categorySelector = (
       <menubutton class="category-selector" halign={Gtk.Align.CENTER}>
         <label
-          label={globalSettings(
-            ({ wallpaperSwitcher }) => wallpaperSwitcher.category,
+          label={wallhavenMode((remote) =>
+            remote
+              ? "Wallhaven · SFW"
+              : globalSettings(({ wallpaperSwitcher }) => wallpaperSwitcher.category)(),
           )}
         />
         <popover>
@@ -490,13 +607,24 @@ export default ({
                 spacing={5}
                 class={"popover"}
               >
+                <button
+                  class="category"
+                  label="Wallhaven · SFW General"
+                  onClicked={() => searchWallhaven(1)}
+                />
+                <button
+                  class="category"
+                  label="Local wallpapers"
+                  onClicked={() => setWallhavenMode(false)}
+                />
                 {Object.keys(wallpapers).map((category) => (
                   <button
                     class={"category"}
                     label={category}
-                    onClicked={() =>
-                      setGlobalSetting("wallpaperSwitcher.category", category)
-                    }
+                    onClicked={() => {
+                      setWallhavenMode(false);
+                      setGlobalSetting("wallpaperSwitcher.category", category);
+                    }}
                   />
                 ))}
               </box>
@@ -504,6 +632,110 @@ export default ({
           </With>
         </popover>
       </menubutton>
+    );
+
+    const wallhavenControls = (
+      <box
+        class="wallhaven-controls"
+        visible={wallhavenMode((remote) => remote)}
+        spacing={6}
+        hexpand
+      >
+        <entry
+          class="wallhaven-query"
+          text={wallhavenQuery}
+          placeholderText="Search Wallhaven (SFW general wallpapers)"
+          hexpand
+          onActivate={() => searchWallhaven(1)}
+          $={(self) => {
+            self.connect("changed", (entry) => setWallhavenQuery(entry.text));
+          }}
+        />
+        <button
+          class="wallhaven-search"
+          label={wallhavenBusy((busy) => (busy ? "Searching…" : "Search"))}
+          sensitive={wallhavenBusy((busy) => !busy)}
+          onClicked={() => searchWallhaven(1)}
+        />
+        <button
+          class="wallhaven-page"
+          label="‹"
+          tooltipText="Previous results"
+          sensitive={createComputed(() => wallhavenPage() > 1 && !wallhavenBusy())}
+          onClicked={() => searchWallhaven(Math.max(1, wallhavenPage.peek() - 1))}
+        />
+        <label
+          class="wallhaven-page-label"
+          label={createComputed(() => `${wallhavenPage()} / ${wallhavenLastPage()}`)}
+        />
+        <button
+          class="wallhaven-page"
+          label="›"
+          tooltipText="Next results"
+          sensitive={createComputed(() => wallhavenPage() < wallhavenLastPage() && !wallhavenBusy())}
+          onClicked={() => searchWallhaven(Math.min(wallhavenLastPage.peek(), wallhavenPage.peek() + 1))}
+        />
+      </box>
+    );
+
+    const wallhavenDisplay = (
+      <Gtk.ScrolledWindow
+        class="wallhaven-results"
+        visible={wallhavenMode((remote) => remote)}
+        hscrollbarPolicy={Gtk.PolicyType.AUTOMATIC}
+        vscrollbarPolicy={Gtk.PolicyType.NEVER}
+        hexpand
+        vexpand
+      >
+        <box class="wallhaven-results-row" spacing={8}>
+          <label
+            visible={wallhavenBusy((busy) => busy)}
+            class="wallhaven-empty"
+            label="Searching Wallhaven…"
+          />
+          <label
+            visible={createComputed(() => wallhavenResults().length === 0 && !wallhavenBusy())}
+            class="wallhaven-empty"
+            label="No results yet. Search for SFW general wallpapers."
+          />
+          <For each={wallhavenResults}>
+            {(item) => (
+              <button
+                class="wallhaven-result"
+                sensitive={wallhavenDownloadId((id) => id === "")}
+                tooltipMarkup={`${item.id} · ${item.resolution} · click to download and apply; right-click to save`}
+                onClicked={() => saveWallhavenWallpaper(item, true)}
+                $={(self) => {
+                  const rightClick = new Gtk.GestureClick({ button: 3 });
+                  rightClick.connect("pressed", () => saveWallhavenWallpaper(item, false));
+                  self.add_controller(rightClick);
+                }}
+              >
+                <box orientation={Gtk.Orientation.VERTICAL} spacing={4}>
+                  {item.thumbnail ? (
+                    <Picture
+                      class="wallhaven-thumbnail"
+                      file={item.thumbnail}
+                      info={[item.resolution || "Wallhaven", item.id]}
+                    />
+                  ) : (
+                    <label
+                      class="wallhaven-placeholder"
+                      label="Preview unavailable"
+                      valign={Gtk.Align.CENTER}
+                    />
+                  )}
+                  <label
+                    class="wallhaven-result-label"
+                    label={wallhavenDownloadId((id) => id === item.id ? "Downloading…" : item.id)}
+                    ellipsize={Pango.EllipsizeMode.END}
+                  />
+                </box>
+              </button>
+            )}
+          </For>
+        </box>
+      </Gtk.ScrolledWindow>
     );
 
     const actions = (
@@ -535,7 +767,9 @@ export default ({
       >
         {getCurrentWorkspaces}
         {actions}
+        {wallhavenControls}
         {allWallpapersDisplay}
+        {wallhavenDisplay}
       </box>
     );
   }
