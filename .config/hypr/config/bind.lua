@@ -49,7 +49,9 @@ hl.bind(mainMod .. " + B", hl.dsp.exec_cmd(statusBar))
 --- toggle status bar visibility
 hl.bind(mainMod .. " + ALT_L", hl.dsp.exec_cmd("ags request bar " .. monitor))
 --- toggle app launcher
-hl.bind(mainMod .. " + SUPER_L", hl.dsp.exec_cmd("ags request search " .. monitor))
+hl.bind(mainMod .. " + SUPER_L",
+    hl.dsp.exec_cmd("ags request search " .. monitor),
+    { release = true })
 --- toggle media panel
 hl.bind(mainMod .. " + m", hl.dsp.exec_cmd("ags toggle media-" .. monitor))
 --- toggle right panel
