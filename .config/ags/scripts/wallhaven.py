@@ -43,6 +43,7 @@ TIMEOUT = 25
 WALLPAPER_DIR = Path.home() / ".config" / "wallpapers" / "wallhaven"
 THUMB_DIR = Path.home() / ".cache" / "ags" / "wallhaven"
 ALLOWED_DL_HOSTS = {"w.wallhaven.cc", "wallhaven.cc"}
+ALLOWED_THUMB_HOSTS = {"th.wallhaven.cc", "w.wallhaven.cc", "wallhaven.cc"}
 MAX_DL_BYTES = 100 * 1024 * 1024
 MAX_THUMB_BYTES = 8 * 1024 * 1024
 
@@ -87,7 +88,7 @@ def cache_thumbnail(item: dict) -> str:
     parsed = urlparse(preview)
     if not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", wall_id):
         return ""
-    if parsed.scheme != "https" or parsed.hostname not in ALLOWED_DL_HOSTS:
+    if parsed.scheme != "https" or parsed.hostname not in ALLOWED_THUMB_HOSTS:
         return ""
 
     THUMB_DIR.mkdir(parents=True, exist_ok=True)
