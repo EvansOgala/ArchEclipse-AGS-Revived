@@ -142,18 +142,24 @@ const createBooruViewerInstance = () => {
   };
 
   const ensureRatingTagFirst = () => {
-    let tags: string[] = globalSettings.peek().booru.tags;
+    const tags: string[] = globalSettings.peek().booru.tags;
     // Find existing rating tag
     const ratingTag = tags.find((tag) =>
       tag.match(/[-]rating:explicit|rating:explicit/),
     );
     // Remove any existing rating tag
-    tags = tags.filter(
+    const nextTags = tags.filter(
       (tag) => !tag.match(/[-]rating:explicit|rating:explicit/),
     );
     // Add the previous rating tag at the beginning, or default to "-rating:explicit"
-    tags.unshift(ratingTag ?? "-rating:explicit");
-    setGlobalSetting("booru.tags", tags);
+    nextTags.unshift(ratingTag ?? "-rating:explicit");
+    if (
+      nextTags.length === tags.length &&
+      nextTags.every((tag, index) => tag === tags[index])
+    ) {
+      return;
+    }
+    setGlobalSetting("booru.tags", nextTags);
   };
 
   const cleanUp = () => {
@@ -271,29 +277,63 @@ const createBooruViewerInstance = () => {
         );
       }
 
-      // Download all previews in parallel (unified for both sources)
+      // Keep preview downloads bounded. Spawning one curl per result used to
+      // overwhelm the shell on slower machines and could wait forever when a
+      // preview host stalled. A failed thumbnail should not discard the page.
+      const previewDirectories = [
+        ...new Set(
+          imagesToDisplay
+            .filter((img) => img.preview)
+            .map((img) => `${booruPath}/${img.api.value}/previews`),
+        ),
+      ];
       await Promise.all(
-        imagesToDisplay.map(async (img) => {
-          const previewDir = `${booruPath}/${img.api.value}/previews`;
-          const filePath = `${previewDir}/${img.id}.${img.extension}`;
+        previewDirectories.map((directory) =>
+          execAsync(["mkdir", "-p", directory]),
+        ),
+      );
 
-          await execAsync(`mkdir -p "${previewDir}"`);
+      let nextPreview = 0;
+      const downloadPreview = async () => {
+        while (nextPreview < imagesToDisplay.length) {
+          const img = imagesToDisplay[nextPreview++];
+          if (!img.preview) continue;
+
+          const filePath = `${booruPath}/${img.api.value}/previews/${img.id}.${img.extension}`;
+          if (Gio.File.new_for_path(filePath).query_exists(null)) continue;
 
           try {
-            await execAsync(`test -f "${filePath}"`);
-          } catch {
-            const userAgent = "AGSBooruViewer/1.0 (ArchLinux; Hyprland)";
-            const referer = img.api.url;
-
-            await execAsync(
-              `curl -sSf ` +
-                `-H "User-Agent: ${userAgent}" ` +
-                `-H "Referer: ${referer}" ` +
-                `-H "Accept: image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8" ` +
-                `-o "${filePath}" "${img.preview}"`,
-            );
+            await execAsync([
+              "curl",
+              "--fail",
+              "--silent",
+              "--show-error",
+              "--location",
+              "--connect-timeout",
+              "8",
+              "--max-time",
+              "25",
+              "-H",
+              "User-Agent: AGSBooruViewer/1.0 (ArchLinux; Hyprland)",
+              "-H",
+              `Referer: ${img.api.url}`,
+              "-H",
+              "Accept: image/avif,image/webp,image/png,image/svg+xml,image/*;q=0.8",
+              "-o",
+              filePath,
+              img.preview,
+            ]);
+          } catch (error) {
+            console.warn(`[BooruViewer] Preview download failed for ${img.id}:`, error);
           }
-        }),
+        }
+      };
+
+      await Promise.all(
+        Array.from(
+          { length: Math.min(3, imagesToDisplay.length) },
+          () => downloadPreview(),
+        ),
       );
 
       setImages(imagesToDisplay);

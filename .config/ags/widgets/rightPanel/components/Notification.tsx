@@ -11,8 +11,6 @@ import { time } from "../../../utils/time";
 
 import Pango from "gi://Pango";
 import Picture from "../../Picture";
-import GdkPixbuf from "gi://GdkPixbuf";
-import { Gdk } from "ags/gtk4";
 import { timeout } from "ags/time";
 
 interface NotificationProps {
@@ -37,26 +35,15 @@ export class NotificationWidget {
     this.setIsEllipsized = setIsEllipsized;
   }
 
-  private textureFromFile(path: string): Gdk.Texture | undefined {
-    try {
-      const pixbuf = GdkPixbuf.Pixbuf.new_from_file(path);
-      return Gdk.Texture.new_for_pixbuf(pixbuf);
-    } catch (e) {
-      print("Failed to load image:", e);
-    }
-  }
-
   private getNotificationIcon() {
     if (this.n.app_icon)
       if (this.n.app_icon.startsWith("/")) {
-        const texture = this.textureFromFile(this.n.app_icon);
-        if (texture) return <Picture paintable={texture} />;
+        return <Picture file={this.n.app_icon} class="icon" />;
       } else return <image class="icon" iconName={this.n.app_icon} />;
 
     if (this.n.image)
       if (this.n.image.startsWith("/")) {
-        const texture = this.textureFromFile(this.n.image);
-        if (texture) return <Picture paintable={texture} />;
+        return <Picture file={this.n.image} class="icon" />;
       } else return <image class="icon" iconName={this.n.image} />;
 
     if (this.n.desktopEntry)

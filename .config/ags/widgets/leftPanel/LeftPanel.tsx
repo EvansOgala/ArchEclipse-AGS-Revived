@@ -66,6 +66,7 @@ function Panel() {
 
   const widgetCache = new Map<string, Gtk.Widget>();
   const addedWidgets = new Set<string>();
+  const buildingWidgets = new Set<string>();
 
   const panelStack = new Gtk.Stack({
     transition_type: Gtk.StackTransitionType.SLIDE_LEFT_RIGHT,
@@ -79,10 +80,14 @@ function Panel() {
     // startup. Precreating all 8 panels (most disabled, window hidden)
     // dominated cold-start time (~700 ms of per-monitor init).
     if (widgetCache.has(name)) return widgetCache.get(name)!;
+    // Widget setup may synchronously update settings. The settings subscriber
+    // can re-enter showWidget before this first build reaches widgetCache.set().
+    if (buildingWidgets.has(name)) return null;
 
     const selector = leftPanelWidgetSelectors.find((s) => s.name === name);
     if (!selector) return null;
 
+    buildingWidgets.add(name);
     try {
       // createRoot gives lazily-created widgets a proper reactive scope.
       // Without it, JSX created inside a settings-subscribe callback runs
@@ -99,6 +104,8 @@ function Panel() {
     } catch (err) {
       console.error(`[LeftPanel] failed to create widget "${name}":`, err);
       return null;
+    } finally {
+      buildingWidgets.delete(name);
     }
   };
 

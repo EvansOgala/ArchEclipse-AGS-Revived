@@ -2,7 +2,6 @@ import { exec, execAsync } from "ags/process";
 import { notify } from "../utils/notification";
 import { Api, ApiClass } from "../interfaces/api.interface";
 import Pango from "gi://Pango";
-import GdkPixbuf from "gi://GdkPixbuf";
 import { booruPath } from "../constants/path.constants";
 import { globalSettings, setGlobalSetting } from "../variables";
 import { Accessor, createRoot, createState, onCleanup, Setter } from "ags";
@@ -341,20 +340,15 @@ export class BooruImage {
   /**
    * Get media ratio for proper display sizing
    */
-  getImageRatio(path?: string): number {
-    // Prefer the already-known metadata dimensions — loading a full GdkPixbuf
-    // just to read size is expensive and can OOM with many images in a grid.
-    if (!path && this.width && this.height) {
+  getImageRatio(_path?: string): number {
+    // Keep this a metadata-only operation. Decoding an image synchronously
+    // here can block the GTK main thread while Glycin loads a large/animated
+    // file. Booru results normally provide dimensions; unknown sizes fall
+    // back to a square ratio until metadata is available.
+    if (this.width && this.height) {
       return this.height / this.width;
     }
-    try {
-      const pixbuf = GdkPixbuf.Pixbuf.new_from_file(
-        path ?? this.getImagePath(),
-      );
-      return pixbuf.get_height() / pixbuf.get_width();
-    } catch {
-      return 1;
-    }
+    return 1;
   }
 
   /**
