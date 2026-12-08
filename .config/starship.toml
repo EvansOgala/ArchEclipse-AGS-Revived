@@ -1,154 +1,102 @@
-# ~/.config/starship.toml
-
 add_newline = false
+command_timeout = 1000
 
 format = """
-$character\
-$os$hostname\
-$directory\
-[](#1C3A5E)$time[ ](#1C3A5E)$cmd_duration\
-$git_branch\
-$git_status \
-$python\
-$aws\
-$golang\
-$java\
-$rust\
-$ruby\
-$scala\
-$dart\
-$conda\
-$pijul_channel\
-$lua\
-$rlang\
-$package\
-$buf\
-$memory_usage\
-$docker_context
-[└─>](bold green)
+[╭─](bold #1C3A5E)$os$hostname$directory$git_branch$git_status$fill$cmd_duration$time
+[╰─](bold #1C3A5E)$character$python$nodejs$rust$golang$java$docker_context
 """
 
+continuation_prompt = '[···](bold #1C3A5E) '
 
-continuation_prompt = '▶▶ '
+[fill]
+symbol = ' '
 
 [character]
-# success_symbol = "🚀 "
-error_symbol = "X "
+success_symbol = '[❯](bold #8DFBD2) '
+error_symbol = '[❯](bold #F96854) '
+vimcmd_symbol = '[❮](bold #8DFBD2) '
+
+[os]
+disabled = false
+format = '[$symbol ](bold #8DFBD2)'
+
+[os.symbols]
+Arch = ''
+Linux = ''
+
+[hostname]
+ssh_only = true
+format = '[@$hostname](bold #F4BF75) '
+disabled = false
+
+[directory]
+truncation_length = 3
+truncate_to_repo = true
+fish_style_pwd_dir_length = 1
+home_symbol = '󰋜 ~'
+read_only = ' '
+read_only_style = '#F96854'
+style = 'bold #8DFBD2'
+format = '[ $path]($style)[$read_only]($read_only_style) '
+truncation_symbol = '…/'
+
+[git_branch]
+symbol = ' '
+style = 'bold #A6DA95'
+format = '[$symbol$branch]($style) '
+truncation_length = 28
+truncation_symbol = '…'
+
+[git_status]
+style = 'bold #F4BF75'
+format = '([$all_status$ahead_behind]($style) )'
+conflicted = '=${count} '
+ahead = '⇡${count} '
+behind = '⇣${count} '
+diverged = '⇕⇡${ahead_count}⇣${behind_count} '
+untracked = '?${count} '
+stashed = 'stash:${count} '
+modified = '!${count} '
+staged = '+${count} '
+renamed = '»${count} '
+deleted = '×${count} '
+
+[cmd_duration]
+min_time = 2000
+format = '[took $duration](#F4BF75) '
 
 [time]
 disabled = false
-time_format = "%r"                                      # Hour:Minute Format
-style = "bg:#1d2230"
-format = '[[ 󱑍 $time ](bg:#1C3A5E fg:#8DFBD2)]($style)'
-
-[cmd_duration]
-format = 'last command: [$duration](bold yellow)'
-
-[os]
-format = '[ ](bold white) '
-disabled = false
-
-[os.symbols]
-Linux = ''
-
-# Shows the hostname
-[hostname]
-ssh_only = false
-format = 'on [$hostname](bold yellow) '
-disabled = false
-# ssh_symbol = " "
-
-# Shows current directory
-[directory]
-truncation_length = 3
-fish_style_pwd_dir_length = 2
-home_symbol = '󰋜 ~'
-read_only_style = '197'
-read_only = '  '
-format = 'at [$path]($style)[$read_only]($read_only_style) '
-
-# Shows current git branch
-[git_branch]
-symbol = " "
-format = '[$symbol$branch]($style)'
-# truncation_length = 4
-truncation_symbol = '…/'
-style = 'bold green'
-
-# Shows current git status
-[git_status]
-format = '[$all_status$ahead_behind]($style) '
-style = 'bold green'
-conflicted = '🏳'
-up_to_date = ''
-untracked = ' '
-ahead = '⇡${count}'
-diverged = '⇕⇡${ahead_count}⇣${behind_count}'
-behind = '⇣${count}'
-stashed = ' '
-modified = ' '
-staged = '[++\($count\)](green)'
-renamed = '襁 '
-deleted = ' '
-
-
-# ---
-
-[aws]
-symbol = " "
-
-[buf]
-symbol = " "
-
-[c]
-symbol = " "
-
-[conda]
-symbol = " "
-
-[dart]
-symbol = " "
-
-[docker_context]
-symbol = " "
-
-[golang]
-symbol = " "
-
-[java]
-symbol = " "
-
-[lua]
-symbol = " "
-
-[memory_usage]
-symbol = "󰍛 "
-disabled = true
-style = 'bold dimmed white'
-threshold = 1
-format = "$symbol [${ram}(|${swap})]($style) "
-
-[nodejs]
-symbol = " "
-
-[package]
-symbol = "󰏗 "
-
-[pijul_channel]
-symbol = " "
+time_format = '%R'
+style = 'bg:#1C3A5E fg:#8DFBD2'
+format = '[󱑍 $time]($style)'
 
 [python]
-symbol = " "
-pyenv_version_name = true
+symbol = ' '
+style = 'bold #8DFBD2'
+format = '[$symbol$virtualenv]($style) '
 
-[ruby]
-symbol = " "
-
-[rlang]
-symbol = "󰟔 "
+[nodejs]
+symbol = ' '
+style = 'bold #A6DA95'
+format = '[$symbol$version]($style) '
 
 [rust]
-symbol = " "
+symbol = ' '
+style = 'bold #F4BF75'
+format = '[$symbol$version]($style) '
 
-[scala]
-symbol = " "
+[golang]
+symbol = ' '
+style = 'bold #8BD5CA'
+format = '[$symbol$version]($style) '
+
+[java]
+symbol = ' '
+style = 'bold #F5A97F'
+format = '[$symbol$version]($style) '
+
+[docker_context]
+symbol = ' '
+style = 'bold #91D7E3'
+format = '[$symbol$context]($style) '

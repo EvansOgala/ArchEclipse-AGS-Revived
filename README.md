@@ -4,7 +4,7 @@
 
 <br/>
 
-# ArchEclipse
+# ArchEclipse-AGS-Revived
 
 **A production-grade Hyprland desktop environment — built from scratch, engineered for daily use.**
 
@@ -248,15 +248,6 @@ Issues, suggestions, and feature requests are always welcome — [open one here]
 
 ---
 
-## Support
-
-If this project saved you time or you just enjoy it, a coffee helps keep development going.
-
-<div align="center">
-
-
----
-
 ## Visuals
 
 ### Application Launcher
@@ -300,3 +291,5 @@ If this project saved you time or you just enjoy it, a coffee helps keep develop
 ### User Panel
 
 ![User Panel](.github/assets/user-panel.gif)
+
+Credits to AymanLyesri for the original archived ArchEclipse-AGS project.
