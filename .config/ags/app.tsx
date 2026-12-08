@@ -116,17 +116,6 @@ app.start({
         response(`Notification ${id} not found.`);
       }
       return;
-    } else if (cmd == "donations") {
-      const leftPanel = app.get_window(`left-panel-${monitor}`);
-      if (leftPanel) {
-        leftPanel.show();
-        setGlobalSetting(
-          "leftPanel.widget",
-          leftPanelWidgetSelectors.find((w) => w.name === "Donations"),
-        );
-      }
-      response("Donations widget opened.");
-      return;
     } else if (cmd == "clipboard") {
       activateState("search");
       setSearchQuery("cb ");

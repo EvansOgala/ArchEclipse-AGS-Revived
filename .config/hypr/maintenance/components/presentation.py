@@ -123,7 +123,6 @@ def print_update_completion_message() -> None:
     print(f"{BOLD}{GREEN}{'=' * 63}{NC}")
     print(f"{BOLD}{GREEN}System updated successfully.{NC}")
     print(f"{BOLD}{GREEN}{'=' * 63}{NC}")
-    prompt_for_donation()
 
 
 def run_step(
@@ -168,25 +167,3 @@ def run_section_step(
         print_success(description)
     except Exception as exc:  # noqa: BLE001
         error_exit(f"Failed: {description} ({exc})")
-
-
-def prompt_for_donation() -> None:
-    monitor_name = ""
-    try:
-        monitors = read_json_output(["hyprctl", "monitors", "-j"])
-        for monitor in monitors:
-            if monitor.get("focused"):
-                monitor_name = str(monitor.get("name", ""))
-                break
-    except Exception:
-        monitor_name = ""
-
-    print("")
-    print("Support the project if it helped your setup.")
-    print("Thank you for being part of the ArchEclipse community.")
-    print("")
-
-    continue_prompt(
-        "Would you like to support the project?",
-        f"ags request donations {monitor_name}",
-    )

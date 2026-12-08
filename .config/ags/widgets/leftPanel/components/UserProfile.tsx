@@ -207,7 +207,7 @@ function UserProfile({ minimal = false }: { minimal?: boolean }) {
 
     const sendButton = (
       <button
-        class="donation-button primary auth-submit"
+        class="primary auth-submit"
         label="Sign up / Login"
         onClicked={() => {
           const entryText = emailEntry.text.trim();

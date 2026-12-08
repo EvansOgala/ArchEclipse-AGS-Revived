@@ -31,14 +31,6 @@ function Panel() {
               }
             }}
             tooltipMarkup={`Click to open\n<b>${widgetSelector.name}</b>`}
-            $={(self) => {
-              // if its the donations widget, show a custom tooltip with
-              if (widgetSelector.name === "Donations") {
-                self.set_tooltip_markup(
-                  "<b>Support this project if it helped you ❤️</b>\n\nClick to open\n<b>Donations</b>",
-                );
-              }
-            }}
           />
         );
       })}
