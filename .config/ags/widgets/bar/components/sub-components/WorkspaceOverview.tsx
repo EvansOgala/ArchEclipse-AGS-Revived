@@ -66,7 +66,7 @@ const buildTree = (clients: Hyprland.Client[]): Node => {
   return { type: "leaf", client: main };
 };
 
-const renderNode = (node: Node): Gtk.Widget => {
+const renderNode = (node: Node, scale: number): Gtk.Widget => {
   if (node.type === "leaf") {
     const [app] = apps.exact_query(node.client.class);
     const icon = app?.iconName || "application-x-executable";
@@ -75,8 +75,8 @@ const renderNode = (node: Node): Gtk.Widget => {
       <overlay
         class="workspace-client"
         tooltipMarkup={"<b>Hold to drag</b>\n" + node.client.class}
-        heightRequest={node.client.height / 7}
-        widthRequest={node.client.width / 7}
+        heightRequest={node.client.height / scale}
+        widthRequest={node.client.width / scale}
         $={(self) => {
           /* ---------- Drag source ---------- */
           const dragSource = new Gtk.DragSource({
@@ -146,14 +146,15 @@ const renderNode = (node: Node): Gtk.Widget => {
 
   return (
     <box orientation={orient} spacing={5} homogeneous>
-      {renderNode(node.a)}
-      {renderNode(node.b)}
+      {renderNode(node.a, scale)}
+      {renderNode(node.b, scale)}
     </box>
   ) as Gtk.Widget;
 };
 
 export const workspaceClientLayout = (
   workspace: Hyprland.Workspace | null,
+  scale = 7,
 ): Gtk.Widget => {
   if (!workspace)
     return (
@@ -169,7 +170,7 @@ export const workspaceClientLayout = (
               <label label={"empty"} class="workspace-client-layout"></label>
             ) as Gtk.Widget;
           }
-          return renderNode(buildTree(clients));
+          return renderNode(buildTree(clients), scale);
         }}
       </With>
     </box>

@@ -72,6 +72,8 @@ hl.bind(mainMod .. " + SHIFT + n", hl.dsp.exec_cmd("ags request notes " .. monit
 hl.bind(mainMod .. " + A", hl.dsp.exec_cmd("ags request apps " .. monitor))
 --- reopen the welcome tour
 hl.bind(mainMod .. " + CTRL + ALT + W", hl.dsp.exec_cmd("ags request welcome " .. monitor))
+--- show the full workspace overview
+hl.bind(mainMod .. " + CTRL + TAB", hl.dsp.exec_cmd("ags request overview " .. monitor))
 
 -- Screenshot and Screen Record Keybinds
 --- screenshot workspace

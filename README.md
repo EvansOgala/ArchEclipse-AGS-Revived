@@ -159,6 +159,7 @@ All shell UI is built with the **Ags GTK4 v3** framework — replacing prior Eww
 The bar is fully modular — widgets are swappable at runtime. Current slots include:
 
 - Workspace overview with live thumbnails
+- Full workspace grid with keyboard navigation and drag-to-move
 - Network bandwidth monitor
 - Weather integration
 - Media player (MPRIS)

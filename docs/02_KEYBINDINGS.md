@@ -163,6 +163,7 @@ These keybindings toggle various UI panels:
 | Action                    | Keybinding          | Panel                |
 |---------------------------|---------------------|----------------------|
 | Toggle status bar         | `SUPER` + `B`       | Top bar              |
+| Workspace overview        | `SUPER` + `CTRL` + `TAB` | Grid of workspaces |
 | Toggle app launcher       | `SUPER` + `SUPER_L` | App menu             |
 | Toggle media panel        | `SUPER` + `M`       | Music/media controls |
 | Toggle right panel        | `SUPER` + `R`       | Right sidebar        |

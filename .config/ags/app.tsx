@@ -26,6 +26,7 @@ import { setGlobalSetting } from "./variables";
 import { Gtk } from "ags/gtk4";
 import AlwaysOnWidget from "./widgets/AlwaysOnWidget";
 import WelcomeScreen from "./widgets/WelcomeScreen";
+import WorkspaceOverview from "./widgets/WorkspaceOverview";
 import { ensureAuthServerRunning } from "./utils/auth-session";
 import { startFastfetchPinsSync } from "./services/fastfetch";
 import { isRecording, toggleRecording } from "./services/record.service";
@@ -53,6 +54,7 @@ const perMonitorDisplay = () => {
     AlwaysOnWidget,
     KeyStrokeVisualizer,
     WelcomeScreen,
+    WorkspaceOverview,
   ];
 
   return (
@@ -123,6 +125,12 @@ app.start({
       if (welcome?.openWelcome) welcome.openWelcome();
       else welcome?.show();
       response("Welcome tour opened.");
+      return;
+    } else if (cmd == "overview") {
+      const overview = app.get_window(`workspace-overview-${monitor}`) as any;
+      if (overview?.openOverview) overview.openOverview();
+      else overview?.show();
+      response("Workspace overview opened.");
       return;
     } else if (cmd == "clipboard") {
       activateState("search");

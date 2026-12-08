@@ -12,6 +12,7 @@ Optimized for:
 from __future__ import annotations
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 import hashlib
 import json
@@ -191,14 +192,22 @@ class MangaDexProvider(MangaProvider):
     def _download_cover_image(self, manga_id: str, cover_url: str) -> str | None:
         """Download cover image to local directory."""
         try:
-            ext = os.path.splitext(cover_url)[1]
+            filepath = self._get_cover_filepath(manga_id)
+            if filepath:
+                return filepath
+
+            ext = os.path.splitext(cover_url.split("?")[0])[1]
             if not ext:
                 ext = ".jpg"
 
             filename = f"{manga_id}{ext}"
             filepath = self.covers_dir / filename
 
-            response = self.session.get(cover_url, timeout=15)
+            response = requests.get(
+                cover_url,
+                headers=self.session.headers,
+                timeout=10,
+            )
             response.raise_for_status()
 
             with open(filepath, "wb") as f:
@@ -206,8 +215,35 @@ class MangaDexProvider(MangaProvider):
 
             return str(filepath)
         except Exception as e:  # pylint: disable=broad-exception-caught
-            print(f"Failed to download cover for {manga_id}: {e}")
+            print(f"Failed to download cover for {manga_id}: {e}", file=sys.stderr)
             return None
+
+    def _download_cover_batch(self, manga_list: List[Manga]) -> List[Manga]:
+        """Download list covers concurrently so one slow image does not stall the panel."""
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            paths = list(
+                pool.map(
+                    lambda manga: self._download_cover_image(
+                        manga.id, manga.cover_url
+                    )
+                    if manga.cover_url and not manga.cover_path
+                    else manga.cover_path,
+                    manga_list,
+                )
+            )
+
+        for manga, path in zip(manga_list, paths):
+            manga.cover_path = path
+            if path and not manga.cover_width:
+                try:
+                    with Image.open(path) as image:
+                        manga.cover_width, manga.cover_height = image.size
+                except Exception as error:  # pylint: disable=broad-exception-caught
+                    print(
+                        f"Failed to read cover dimensions for {manga.id}: {error}",
+                        file=sys.stderr,
+                    )
+        return manga_list
 
     def _get_cover_filepath(self, manga_id: str) -> str | None:
         """Check if cover exists locally and return its path."""
@@ -259,7 +295,10 @@ class MangaDexProvider(MangaProvider):
                 with Image.open(local_cover_path) as img:
                     cover_width, cover_height = img.size
             except Exception as e:  # pylint: disable=broad-exception-caught
-                print(f"Failed to get cover dimensions for {data['id']}: {e}")
+                print(
+                    f"Failed to get cover dimensions for {data['id']}: {e}",
+                    file=sys.stderr,
+                )
 
         return Manga(
             provider=self.name,
@@ -288,10 +327,11 @@ class MangaDexProvider(MangaProvider):
                 "includes[]": "cover_art",
             },
         )
-        return [
-            self._parse(m, include_cover=True, download_cover=download_covers)
+        mangas = [
+            self._parse(m, include_cover=True, download_cover=False)
             for m in data["data"]
         ]
+        return self._download_cover_batch(mangas) if download_covers else mangas
 
     def popular(
         self, limit: int, offset: int, download_covers: bool = True
@@ -306,10 +346,11 @@ class MangaDexProvider(MangaProvider):
                 "includes[]": "cover_art",
             },
         )
-        return [
-            self._parse(m, include_cover=True, download_cover=download_covers)
+        mangas = [
+            self._parse(m, include_cover=True, download_cover=False)
             for m in data["data"]
         ]
+        return self._download_cover_batch(mangas) if download_covers else mangas
 
     def get_by_id(self, provider_id: str, download_cover: bool = True) -> Manga:
         """Fetch single manga details by ID."""
@@ -376,7 +417,7 @@ class MangaDexProvider(MangaProvider):
                 height=height,
             )
         except Exception as e:  # pylint: disable=broad-exception-caught
-            print(f"Failed to download page: {e}")
+            print(f"Failed to download page: {e}", file=sys.stderr)
             return None
 
     def get_page(self, page_url: str) -> Page:
@@ -423,7 +464,7 @@ class MangaDexProvider(MangaProvider):
 
             return len(cover_files) - keep_recent
         except Exception as e:  # pylint: disable=broad-exception-caught
-            print(f"Error cleaning up covers: {e}")
+            print(f"Error cleaning up covers: {e}", file=sys.stderr)
             return 0
 
 
@@ -565,7 +606,7 @@ class MangalibProvider(MangaProvider):
             return status_data.get("label", "В процессе")
         return str(status_data or "Продолжается")
 
-    def _parse_manga(self, data: Dict[str, Any]) -> Manga:
+    def _parse_manga(self, data: Dict[str, Any], download_cover: bool = True) -> Manga:
         """Parse MangaLib item raw information mapping fields safely."""
         manga_id = str(data.get("slug") or data.get("id", ""))
         title = (
@@ -583,7 +624,7 @@ class MangalibProvider(MangaProvider):
         cover_width = None
         cover_height = None
 
-        if cover_url:
+        if cover_url and download_cover:
             ext = os.path.splitext(cover_url.split("?")[0])[1] or ".jpg"
             filepath = self.covers_dir / f"{manga_id}{ext}"
             local_cover = self._download_image(cover_url, filepath)
@@ -610,6 +651,31 @@ class MangalibProvider(MangaProvider):
             cover_height=cover_height,
         )
 
+    def _download_cover_batch(self, manga_list: List[Manga]) -> List[Manga]:
+        """Download list covers concurrently without serial network waits."""
+        def download(manga: Manga) -> str | None:
+            if manga.cover_path or not manga.cover_url:
+                return manga.cover_path
+            ext = os.path.splitext(manga.cover_url.split("?")[0])[1] or ".jpg"
+            filepath = self.covers_dir / f"{manga.id}{ext}"
+            return self._download_image(manga.cover_url, filepath)
+
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            paths = list(pool.map(download, manga_list))
+
+        for manga, path in zip(manga_list, paths):
+            manga.cover_path = path
+            if path and not manga.cover_width:
+                try:
+                    with Image.open(path) as image:
+                        manga.cover_width, manga.cover_height = image.size
+                except Exception as error:  # pylint: disable=broad-exception-caught
+                    print(
+                        f"Failed to read cover dimensions for {manga.id}: {error}",
+                        file=sys.stderr,
+                    )
+        return manga_list
+
     def _sanitize_limit(self, limit: int) -> int:
         if limit < 10:
             return 10
@@ -631,16 +697,11 @@ class MangalibProvider(MangaProvider):
             "page": (offset // safe_limit) + 1,
         }
         res = self._get("/manga", params=params)
-        base_items = [self._parse_manga(m) for m in res.get("data", [])][:limit]
-
-        detailed_items = []
-        for item in base_items:
-            try:
-                detailed_items.append(self.get_by_id(item.id))
-            except Exception as e:  # pylint: disable=broad-exception-caught
-                print(f"[DEBUG] get_by_id failed for {item.id}: {e}", file=sys.stderr)
-                detailed_items.append(item)
-        return detailed_items
+        base_items = [
+            self._parse_manga(m, download_cover=False)
+            for m in res.get("data", [])
+        ][:limit]
+        return self._download_cover_batch(base_items)
 
     def popular(self, limit: int, offset: int) -> List[Manga]:
         """Fetch elements sorted by rating index scores."""
@@ -652,16 +713,11 @@ class MangalibProvider(MangaProvider):
             "page": (offset // safe_limit) + 1,
         }
         res = self._get("/manga", params=params)
-        base_items = [self._parse_manga(m) for m in res.get("data", [])][:limit]
-
-        detailed_items = []
-        for item in base_items:
-            try:
-                detailed_items.append(self.get_by_id(item.id))
-            except Exception as e:  # pylint: disable=broad-exception-caught
-                print(f"[DEBUG] get_by_id failed for {item.id}: {e}", file=sys.stderr)
-                detailed_items.append(item)
-        return detailed_items
+        base_items = [
+            self._parse_manga(m, download_cover=False)
+            for m in res.get("data", [])
+        ][:limit]
+        return self._download_cover_batch(base_items)
 
     def get_chapters(self, manga_id: str) -> List[Chapter]:
         """Grab structured list containing chapter assets identifiers."""

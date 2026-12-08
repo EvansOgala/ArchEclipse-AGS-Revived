@@ -22,6 +22,7 @@ const [currentTab, setCurrentTab] = createState<string>("Manga");
 const [progressStatus, setProgressStatus] = createState<
   "loading" | "error" | "success" | "idle"
 >("idle");
+const [fetchError, setFetchError] = createState("");
 const [searchQuery, setSearchQuery] = createState<string>("");
 const [initialized, setInitialized] = createState(false);
 const [bottomIsRevealed, setBottomIsRevealed] = createState<boolean>(false);
@@ -46,7 +47,8 @@ const panelWidth = createComputed(() => globalSettings().leftPanel.width);
 
 const scriptPath = `${GLib.get_home_dir()}/.config/ags/scripts/manga.py`;
 
-const getProviderFlag = () => `--provider ${currentApi.get()}`;
+const runMangaScript = (...args: string[]) =>
+  execAsync(["python3", scriptPath, "--provider", currentApi.get(), ...args]);
 
 const getSortedChaptersList = (chaptersList: Chapter[]) => {
   return [...chaptersList]
@@ -135,14 +137,14 @@ const goToChapter = async (direction: "prev" | "next") => {
 
 const fetchPopular = async () => {
   setProgressStatus("loading");
+  setFetchError("");
   try {
-    const output = await execAsync(
-      `python3 ${scriptPath} ${getProviderFlag()} --popular --limit 10`,
-    );
+    const output = await runMangaScript("--popular", "--limit", "10");
     const data = JSON.parse(output);
     setMangaList(data);
     setProgressStatus("success");
   } catch (err) {
+    setFetchError(String(err));
     notify({ summary: "Error", body: String(err) });
     setProgressStatus("error");
   }
@@ -150,15 +152,15 @@ const fetchPopular = async () => {
 
 const searchManga = async (query: string) => {
   setProgressStatus("loading");
+  setFetchError("");
   if (!query.trim()) return fetchPopular();
   try {
-    const output = await execAsync(
-      `python3 ${scriptPath} ${getProviderFlag()} --search "${query}" --limit 10`,
-    );
+    const output = await runMangaScript("--search", query, "--limit", "10");
     const data = JSON.parse(output);
     setMangaList(data);
     setProgressStatus("success");
   } catch (err) {
+    setFetchError(String(err));
     notify({ summary: "Error", body: String(err) });
     setProgressStatus("error");
   }
@@ -167,9 +169,7 @@ const searchManga = async (query: string) => {
 const fetchChapters = async (mangaId: string) => {
   try {
     setProgressStatus("loading");
-    const output = await execAsync(
-      `python3 ${scriptPath} ${getProviderFlag()} --chapters --manga-id ${mangaId}`,
-    );
+    const output = await runMangaScript("--chapters", "--manga-id", mangaId);
     const data = JSON.parse(output);
     setChapters(data);
     setCurrentTab("Chapters");
@@ -222,9 +222,7 @@ const goToPage = (direction: "prev" | "next") => {
 const fetchPages = async (chapterId: string) => {
   try {
     setProgressStatus("loading");
-    const output = await execAsync(
-      `python3 ${scriptPath} ${getProviderFlag()} --pages --chapter-id ${chapterId}`,
-    );
+    const output = await runMangaScript("--pages", "--chapter-id", chapterId);
     const data = JSON.parse(output);
 
     setPages(data);
@@ -246,9 +244,7 @@ const fetchPages = async (chapterId: string) => {
 const fetchPage = async (pageUrl: string, quiet = false) => {
   if (!quiet) setProgressStatus("loading");
   try {
-    const output = await execAsync(
-      `python3 ${scriptPath} ${getProviderFlag()} --page "${pageUrl}"`,
-    );
+    const output = await runMangaScript("--page", pageUrl);
     const data = JSON.parse(output) as Page;
     if (!quiet) setProgressStatus("success");
     return data;
@@ -261,55 +257,93 @@ const fetchPage = async (pageUrl: string, quiet = false) => {
 
 const MangaTab = () => (
   <scrolledwindow vexpand hexpand>
-    <box orientation={Gtk.Orientation.VERTICAL} spacing={10}>
-      <For each={mangaList}>
-        {(manga) => (
-          <button
-            class="manga-item"
-            onClicked={() => {
-              setSelectedManga(manga);
-              fetchChapters(manga.id);
-            }}
-          >
-            <box orientation={Gtk.Orientation.VERTICAL} spacing={10}>
-              <Picture
-                file={manga.cover_path}
-                height={globalSettings(({ leftPanel }) =>
-                  manga.cover_width && manga.cover_height
-                    ? (manga.cover_height / manga.cover_width) * leftPanel.width
-                    : leftPanel.width,
-                )}
-              />
-              <box
-                class={"manga-info"}
-                orientation={Gtk.Orientation.VERTICAL}
-                spacing={2}
-              >
-                <label
-                  class={"title"}
-                  label={manga.title}
-                  ellipsize={Pango.EllipsizeMode.END}
-                />
-                <label
-                  class={"description"}
-                  label={
-                    manga.description
-                      ? manga.description.substring(0, 100) + "..."
-                      : "No description"
-                  }
-                  wrap
-                />
-                <label
-                  class={"tags"}
-                  label={`Tags: ${manga.tags ? manga.tags.slice(0, 3).join(", ") : "N/A"}`}
-                  ellipsize={Pango.EllipsizeMode.END}
-                />
-              </box>
-            </box>
-          </button>
-        )}
-      </For>
-    </box>
+    <With value={mangaList}>
+      {(items) =>
+        items.length === 0 ? (
+          <box class="manga-empty" orientation={Gtk.Orientation.VERTICAL} spacing={8}>
+            <label class="manga-empty-icon" label="󰱼" />
+            <label
+              class="manga-empty-title"
+              label={progressStatus((status) =>
+                status === "loading"
+                  ? "Loading manga…"
+                  : status === "error"
+                    ? "Manga could not be loaded"
+                    : "No manga found",
+              )}
+            />
+            <label
+              class="manga-empty-error"
+              visible={fetchError((error) => error.length > 0)}
+              label={fetchError}
+              wrap
+            />
+            <button
+              class="manga-retry"
+              label="Try popular titles again"
+              sensitive={progressStatus((status) => status !== "loading")}
+              onClicked={() => fetchPopular()}
+            />
+          </box>
+        ) : (
+          <box orientation={Gtk.Orientation.VERTICAL} spacing={10}>
+            <For each={mangaList}>
+              {(manga) => (
+                <button
+                  class="manga-item"
+                  onClicked={() => {
+                    setSelectedManga(manga);
+                    fetchChapters(manga.id);
+                  }}
+                >
+                  <box orientation={Gtk.Orientation.VERTICAL} spacing={10}>
+                    {manga.cover_path ? (
+                      <Picture
+                        file={manga.cover_path}
+                        height={globalSettings(({ leftPanel }) =>
+                          manga.cover_width && manga.cover_height
+                            ? (manga.cover_height / manga.cover_width) * leftPanel.width
+                            : leftPanel.width,
+                        )}
+                      />
+                    ) : (
+                      <box class="manga-cover-placeholder">
+                        <label label="󰱼" />
+                      </box>
+                    )}
+                    <box
+                      class={"manga-info"}
+                      orientation={Gtk.Orientation.VERTICAL}
+                      spacing={2}
+                    >
+                      <label
+                        class={"title"}
+                        label={manga.title}
+                        ellipsize={Pango.EllipsizeMode.END}
+                      />
+                      <label
+                        class={"description"}
+                        label={
+                          manga.description
+                            ? manga.description.substring(0, 100) + "..."
+                            : "No description"
+                        }
+                        wrap
+                      />
+                      <label
+                        class={"tags"}
+                        label={`Tags: ${manga.tags ? manga.tags.slice(0, 3).join(", ") : "N/A"}`}
+                        ellipsize={Pango.EllipsizeMode.END}
+                      />
+                    </box>
+                  </box>
+                </button>
+              )}
+            </For>
+          </box>
+        )
+      }
+    </With>
   </scrolledwindow>
 );
 

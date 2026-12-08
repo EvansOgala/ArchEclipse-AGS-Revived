@@ -50,6 +50,7 @@ const pages = [
     description: "You can revisit this tour any time with SUPER + CTRL + ALT + W.",
     rows: [
       ["Tip", "Hover over workspace buttons to preview open windows."],
+      ["Overview", "Press SUPER + CTRL + TAB to open the full workspace grid."],
       ["Tip", "Open Settings from the left panel to tune the bar, panels, and notifications."],
       ["Tip", "Press Escape to close most panels and popovers."],
     ],

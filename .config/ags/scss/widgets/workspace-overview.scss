@@ -1,0 +1,115 @@
+.workspace-overview-window {
+  background: rgba(5, 8, 16, 0.84);
+}
+
+.workspace-overview-shell {
+  padding: 28px;
+}
+
+.overview-header {
+  @include module;
+  padding: 4px 8px 10px;
+
+  .overview-title {
+    font-size: 1.6em;
+    font-weight: 800;
+    color: $foreground;
+  }
+
+  .overview-subtitle,
+  .overview-close {
+    color: $foreground-secondary;
+  }
+}
+
+.overview-grid {
+  min-width: 1120px;
+}
+
+.overview-row {
+  min-height: 184px;
+}
+
+.overview-card {
+  min-width: 204px;
+  min-height: 168px;
+  padding: 10px;
+  border-radius: 14px;
+  border: 1px solid rgba($foreground-secondary, 0.22);
+  background: $background-semi-transparent;
+
+  &:hover,
+  &.selected {
+    border-color: $secondary;
+    background: $background-secondary;
+  }
+
+  &.focused {
+    border: 2px solid $secondary;
+    background: $background-secondary;
+  }
+
+  &:drop(active) {
+    border-color: $green;
+    background: $background-tertiary;
+  }
+
+  .overview-card-heading {
+    min-height: 28px;
+  }
+
+  .overview-card-number {
+    font-size: 1.15em;
+    font-weight: 800;
+    color: $foreground;
+  }
+
+  .overview-card-count {
+    font-size: 0.85em;
+    color: $foreground-tertiary;
+  }
+
+  .overview-card-preview {
+    min-height: 128px;
+    padding: 4px;
+    border-radius: 10px;
+    background: $background-transparent;
+  }
+}
+
+.workspace-overview-window .workspace-client-layout {
+  @include module;
+  min-height: 116px;
+  padding: 2px;
+
+  .workspace-client {
+    padding: 0;
+    background: transparent;
+
+    .image {
+      opacity: 0.84;
+    }
+
+    .title {
+      padding: 2px 5px;
+      font-size: 0.78em;
+      opacity: 0.78;
+      text-shadow: 0 0 5px $background;
+    }
+
+    .move {
+      opacity: 0;
+      padding: 5px;
+    }
+
+    &:hover .move {
+      opacity: 1;
+    }
+  }
+}
+
+.overview-hint {
+  color: $foreground-tertiary;
+  font-size: 0.9em;
+}
+
