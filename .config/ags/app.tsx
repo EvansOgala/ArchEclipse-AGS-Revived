@@ -25,6 +25,7 @@ import { leftPanelWidgetSelectors } from "./constants/widget.constants";
 import { setGlobalSetting } from "./variables";
 import { Gtk } from "ags/gtk4";
 import AlwaysOnWidget from "./widgets/AlwaysOnWidget";
+import WelcomeScreen from "./widgets/WelcomeScreen";
 import { ensureAuthServerRunning } from "./utils/auth-session";
 import { startFastfetchPinsSync } from "./services/fastfetch";
 import { isRecording, toggleRecording } from "./services/record.service";
@@ -51,6 +52,7 @@ const perMonitorDisplay = () => {
     WallpaperSwitcher,
     AlwaysOnWidget,
     KeyStrokeVisualizer,
+    WelcomeScreen,
   ];
 
   return (
@@ -115,6 +117,12 @@ app.start({
       } else {
         response(`Notification ${id} not found.`);
       }
+      return;
+    } else if (cmd == "welcome") {
+      const welcome = app.get_window(`welcome-${monitor}`) as any;
+      if (welcome?.openWelcome) welcome.openWelcome();
+      else welcome?.show();
+      response("Welcome tour opened.");
       return;
     } else if (cmd == "clipboard") {
       activateState("search");

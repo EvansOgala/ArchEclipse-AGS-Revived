@@ -1,0 +1,81 @@
+.welcome-screen {
+  background: rgba(5, 8, 16, 0.82);
+}
+
+.welcome-backdrop {
+  min-width: 100%;
+  min-height: 100%;
+}
+
+.welcome-card {
+  @include module;
+  min-width: 560px;
+  max-width: 680px;
+  padding: 32px;
+  border: 1px solid rgba($secondary, 0.45);
+  border-radius: 22px;
+  background: $background-semi-transparent;
+  box-shadow: 0 16px 60px rgba(0, 0, 0, 0.48);
+
+  .welcome-icon {
+    font-size: 2.4em;
+    color: $secondary;
+  }
+
+  .welcome-title {
+    font-size: 1.8em;
+    font-weight: 800;
+    color: $foreground;
+  }
+
+  .welcome-description {
+    font-size: 1em;
+    color: $foreground-secondary;
+  }
+
+  .welcome-list {
+    margin-top: 4px;
+  }
+
+  .welcome-row {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: $background-transparent;
+  }
+
+  .welcome-row-title {
+    font-weight: 700;
+    color: $secondary;
+  }
+
+  .welcome-row-detail {
+    color: $foreground-secondary;
+  }
+
+  .welcome-footer {
+    margin-top: 8px;
+  }
+
+  .welcome-page {
+    color: $foreground-tertiary;
+  }
+
+  .welcome-primary {
+    padding: 8px 18px;
+    border-radius: 10px;
+    background: $secondary;
+    color: $background;
+    font-weight: 700;
+  }
+
+  .welcome-secondary {
+    padding: 8px 16px;
+    border-radius: 10px;
+    background: $background-transparent;
+  }
+
+  .welcome-skip {
+    color: $foreground-tertiary;
+    background: transparent;
+  }
+}

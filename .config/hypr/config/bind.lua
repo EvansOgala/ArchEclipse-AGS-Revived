@@ -70,6 +70,8 @@ hl.bind(mainMod .. " + period", hl.dsp.exec_cmd("ags request emojis " .. monitor
 hl.bind(mainMod .. " + SHIFT + n", hl.dsp.exec_cmd("ags request notes " .. monitor))
 --- open all apps
 hl.bind(mainMod .. " + A", hl.dsp.exec_cmd("ags request apps " .. monitor))
+--- reopen the welcome tour
+hl.bind(mainMod .. " + CTRL + ALT + W", hl.dsp.exec_cmd("ags request welcome " .. monitor))
 
 -- Screenshot and Screen Record Keybinds
 --- screenshot workspace

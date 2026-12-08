@@ -169,6 +169,7 @@ These keybindings toggle various UI panels:
 | Toggle left panel         | `SUPER` + `L`       | Left sidebar         |
 | Toggle wallpaper switcher | `SUPER` + `W`       | Background picker    |
 | Toggle user panel         | `SUPER` + `Escape`  | User menu            |
+| Reopen welcome tour       | `SUPER` + `CTRL` + `ALT` + `W` | Desktop feature guide |
 
 ## Utilities
 

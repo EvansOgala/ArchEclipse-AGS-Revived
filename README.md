@@ -165,6 +165,7 @@ The bar is fully modular — widgets are swappable at runtime. Current slots inc
 - System tray
 - Notification popups
 - Live crypto price display
+- First-run guided tour with a shortcut reference
 
 ### Application Launcher (Rofi Replacement)
 
