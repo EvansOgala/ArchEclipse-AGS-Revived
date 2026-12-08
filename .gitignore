@@ -34,3 +34,7 @@
 
 # include zsh config
 !.zshrc
+
+# include fish config
+!.config/fish/
+!.config/fish/config.fish
