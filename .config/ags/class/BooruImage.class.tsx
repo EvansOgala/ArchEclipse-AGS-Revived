@@ -423,28 +423,50 @@ export class BooruImage {
       checkPreview && Gio.File.new_for_path(previewPath).query_exists(null);
     const imageExists =
       checkOriginal && Gio.File.new_for_path(imagePath).query_exists(null);
+    const isCustomImage = this.api.value === "custom";
+
+    const copyLocalFile = async (
+      source: string | undefined,
+      destination: string,
+    ): Promise<boolean> => {
+      if (!source) return false;
+      const sourceFile = source.startsWith("file://")
+        ? Gio.File.new_for_uri(source)
+        : Gio.File.new_for_path(source);
+      const sourcePath = sourceFile.get_path();
+      if (!sourcePath || !sourceFile.query_exists(null)) return false;
+
+      const parent = Gio.File.new_for_path(destination).get_parent()?.get_path();
+      if (parent) await execAsync(["mkdir", "-p", parent]);
+      await execAsync(["cp", "--", sourcePath, destination]);
+      return true;
+    };
 
     // Download preview if needed
     if (checkPreview && !previewExists && this.preview) {
       try {
-        await execAsync([
-          "mkdir",
-          "-p",
-          `${booruPath}/${this.api.value}/previews`,
-        ]);
-        const curlArgs = ["curl", "-f", "-L", "-o", previewPath];
-        if (this.api.url) {
-          curlArgs.splice(
-            2,
-            0,
-            "-H",
-            `Referer: ${this.api.url}`,
-            "-A",
-            "AGSBooruViewer/1.0 (ArchLinux; Hyprland)",
-          );
+        if (isCustomImage) {
+          await copyLocalFile(this.preview, previewPath);
+        } else {
+          await execAsync([
+            "mkdir",
+            "-p",
+            `${booruPath}/${this.api.value}/previews`,
+          ]);
+          const curlArgs = ["curl", "-f", "-L", "-o", previewPath];
+          if (this.api.url) {
+            curlArgs.splice(
+              2,
+              0,
+              "-H",
+              `Referer: ${this.api.url}`,
+              "-A",
+              "AGSBooruViewer/1.0 (ArchLinux; Hyprland)",
+            );
+          }
+          curlArgs.push(this.preview);
+          await execAsync(curlArgs);
         }
-        curlArgs.push(this.preview);
-        await execAsync(curlArgs);
       } catch (err) {
         console.warn(
           `[BooruImage] Preview download failed for ${this.id}:`,
@@ -455,7 +477,18 @@ export class BooruImage {
 
     // Download full image if needed
     if (checkOriginal && !imageExists) {
-      await this.fetchImage();
+      if (isCustomImage) {
+        try {
+          await copyLocalFile(this.url, imagePath);
+        } catch (err) {
+          console.warn(
+            `[BooruImage] Custom image copy failed for ${this.id}:`,
+            err,
+          );
+        }
+      } else {
+        await this.fetchImage();
+      }
     }
   }
   /**
