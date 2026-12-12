@@ -33,4 +33,40 @@
       }
     }
   }
+
+  .control-panel-updates {
+    margin-top: 4px;
+    padding-top: 9px;
+    border-top: 1px solid rgba($foreground-secondary, 0.22);
+
+    .update-status-dot {
+      color: $green;
+      font-size: 0.8em;
+
+      &.available {
+        color: $orange;
+      }
+
+      &.error {
+        color: $red;
+      }
+    }
+
+    .update-status {
+      color: $foreground-secondary;
+      font-size: 0.82em;
+    }
+
+    .update-check-button,
+    .update-install-button {
+      @include button;
+      padding: 5px 9px;
+      border-radius: 8px;
+    }
+
+    .update-install-button {
+      background: $background-secondary;
+      color: $foreground;
+    }
+  }
 }

@@ -164,6 +164,7 @@ The bar is fully modular — widgets are swappable at runtime. Current slots inc
 - Weather integration
 - Media player (MPRIS)
 - System tray
+- Quick settings for volume, brightness, theme, and Do Not Disturb, with fork update status and an updater shortcut
 - Notification popups
 - Live crypto price display
 - First-run guided tour with a shortcut reference

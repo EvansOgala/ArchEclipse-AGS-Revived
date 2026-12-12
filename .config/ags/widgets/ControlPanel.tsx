@@ -5,7 +5,9 @@ import {
   setGlobalSetting,
   setGlobalTheme,
 } from "../variables";
-import { Accessor, createBinding, createState } from "ags";
+import { Accessor, createBinding, createComputed, createState } from "ags";
+import { execAsync } from "ags/process";
+import GLib from "gi://GLib";
 
 import Notifd from "gi://AstalNotifd";
 import { Gtk } from "ags/gtk4";
@@ -210,6 +212,136 @@ function UserPanel() {
   );
 }
 
+function RepositoryUpdates() {
+  const [status, setStatus] = createState("Checking for updates…");
+  const [checking, setChecking] = createState(false);
+  const [updating, setUpdating] = createState(false);
+  const [updateAvailable, setUpdateAvailable] = createState(false);
+  const [updateBlocked, setUpdateBlocked] = createState(false);
+
+  const findCheckout = async () => {
+    const home = GLib.getenv("HOME") || GLib.get_home_dir();
+    const expectedRemote =
+      "https://github.com/EvansOgala/ArchEclipse-AGS-Revived";
+
+    for (const path of [`${home}/ArchEclipse`, home]) {
+      try {
+        const remote = await execAsync([
+          "git", "-C", path, "remote", "get-url", "origin",
+        ]);
+        if (remote.trim().replace(/\.git$/, "") === expectedRemote)
+          return path;
+      } catch {
+        // Try the next standard checkout location.
+      }
+    }
+    throw new Error("Could not find the ArchEclipse checkout");
+  };
+
+  const checkForUpdates = async () => {
+    setChecking(true);
+    setStatus("Checking for updates…");
+    try {
+      const repo = await findCheckout();
+      const branch = (await execAsync([
+        "git", "-C", repo, "branch", "--show-current",
+      ])).trim() || "main";
+      const local = (await execAsync([
+        "git", "-C", repo, "rev-parse", "HEAD",
+      ])).trim();
+      await execAsync([
+        "git", "-C", repo, "fetch", "--quiet", "origin", branch,
+      ]);
+      const latest = (await execAsync([
+        "git", "-C", repo, "rev-parse", "FETCH_HEAD",
+      ])).trim();
+      const divergence = (await execAsync([
+        "git", "-C", repo, "rev-list", "--left-right", "--count", `HEAD...${latest}`,
+      ])).trim().split(/\s+/).map(Number);
+      const localChanges = (await execAsync([
+        "git", "-C", repo, "status", "--porcelain",
+      ])).trim().length > 0;
+      const localAhead = divergence[0] || 0;
+      const remoteAhead = divergence[1] || 0;
+      const available = remoteAhead > 0;
+      const blocked = available && (localAhead > 0 || localChanges);
+
+      setUpdateAvailable(available);
+      setUpdateBlocked(blocked);
+      setStatus(
+        available
+          ? blocked
+            ? "Update found · save local changes first"
+            : `Update available · ${latest.slice(0, 7)}`
+          : localAhead > 0
+            ? "Local commits ahead of origin"
+            : `Up to date · ${local.slice(0, 7)}`,
+      );
+    } catch (error) {
+      setUpdateAvailable(false);
+      setUpdateBlocked(false);
+      setStatus("Check failed · retry");
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const openUpdater = async () => {
+    setUpdating(true);
+    setStatus("Updater running in terminal…");
+    try {
+      await execAsync(["kitty", "zsh", "-ic", "clear; archeclipse"]);
+      await checkForUpdates();
+    } catch (error) {
+      setStatus(`Could not start updater · ${String(error).split("\n")[0]}`);
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  return (
+    <box
+      class="control-panel-updates"
+      orientation={Gtk.Orientation.VERTICAL}
+      spacing={7}
+      $={() => checkForUpdates()}
+    >
+      <box spacing={8}>
+        <label
+          class={status((value) =>
+            value.startsWith("Update")
+              ? "update-status-dot available"
+              : value.startsWith("Check failed")
+                ? "update-status-dot error"
+                : "update-status-dot",
+          )}
+          label={updateAvailable((available) => (available ? "●" : "○"))}
+        />
+        <label class="update-status" label={status} hexpand xalign={0} />
+        <button
+          class="update-check-button"
+          label=""
+          tooltipText="Check the fork for updates"
+          sensitive={createComputed(() => !checking() && !updating())}
+          onClicked={() => checkForUpdates()}
+        />
+      </box>
+      <button
+        class="update-install-button"
+        visible={updateAvailable}
+        sensitive={createComputed(() => !updating() && !updateBlocked())}
+        tooltipText={status}
+        onClicked={openUpdater}
+      >
+        <box spacing={6} halign={Gtk.Align.CENTER}>
+          <label label={updating() ? "⟳" : "⬇"} />
+          <label label={updating() ? "Updater running…" : "Open updater"} />
+        </box>
+      </button>
+    </box>
+  );
+}
+
 export default () => {
   return (
     <box
@@ -229,6 +361,7 @@ export default () => {
         <AppLauncher />
         <WallpaperSwitcher />
       </box>
+      <RepositoryUpdates />
     </box>
   );
 };
