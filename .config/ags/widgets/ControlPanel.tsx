@@ -224,18 +224,16 @@ function RepositoryUpdates() {
     const expectedRemote =
       "https://github.com/EvansOgala/ArchEclipse-AGS-Revived";
 
-    for (const path of [`${home}/ArchEclipse`, home]) {
-      try {
-        const remote = await execAsync([
-          "git", "-C", path, "remote", "get-url", "origin",
-        ]);
-        if (remote.trim().replace(/\.git$/, "") === expectedRemote)
-          return path;
-      } catch {
-        // Try the next standard checkout location.
-      }
-    }
-    throw new Error("Could not find the ArchEclipse checkout");
+    // maintenance/update.py updates Path.home(); inspect that same checkout.
+    const root = (await execAsync([
+      "git", "-C", home, "rev-parse", "--show-toplevel",
+    ])).trim();
+    const remote = (await execAsync([
+      "git", "-C", root, "remote", "get-url", "origin",
+    ])).trim().replace(/\.git$/, "");
+    if (remote !== expectedRemote)
+      throw new Error("The updater checkout has a different origin");
+    return root;
   };
 
   const checkForUpdates = async () => {
@@ -259,7 +257,7 @@ function RepositoryUpdates() {
         "git", "-C", repo, "rev-list", "--left-right", "--count", `HEAD...${latest}`,
       ])).trim().split(/\s+/).map(Number);
       const localChanges = (await execAsync([
-        "git", "-C", repo, "status", "--porcelain",
+        "git", "-C", repo, "status", "--porcelain", "--untracked-files=no",
       ])).trim().length > 0;
       const localAhead = divergence[0] || 0;
       const remoteAhead = divergence[1] || 0;
