@@ -994,8 +994,20 @@ export class BooruImage {
                   loop={true}
                   $={(self: Gtk.Video) => {
                     videoWidget = self;
+                    let preparedStream: Gtk.MediaStream | null = null;
+                    let preparedHandlerId: number | null = null;
+
+                    const detachPreparedHandler = () => {
+                      if (preparedStream && preparedHandlerId !== null) {
+                        preparedStream.disconnect(preparedHandlerId);
+                      }
+                      preparedStream = null;
+                      preparedHandlerId = null;
+                    };
 
                     const attachStream = (stream: Gtk.MediaStream | null) => {
+                      if (stream === preparedStream) return;
+                      detachPreparedHandler();
                       if (!stream) return;
 
                       // Force looping and playback directly in the stream
@@ -1003,12 +1015,16 @@ export class BooruImage {
                       stream.set_playing(true);
 
                       // Insurance for ultra-short videos: we guarantee a start immediately after GStreamer "prepares" the file
-                      stream.connect("notify::prepared", () => {
-                        if ((stream as any).get_prepared()) {
-                          stream.set_loop(true);
-                          stream.set_playing(true);
-                        }
-                      });
+                      preparedStream = stream;
+                      preparedHandlerId = stream.connect(
+                        "notify::prepared",
+                        () => {
+                          if ((stream as any).get_prepared()) {
+                            stream.set_loop(true);
+                            stream.set_playing(true);
+                          }
+                        },
+                      );
                     };
 
                     attachStream(self.get_media_stream());
@@ -1032,7 +1048,8 @@ export class BooruImage {
                     });
                     self.add_controller(clickGesture);
 
-                    self.connect("unrealize", () => {
+                    const teardown = () => {
+                      detachPreparedHandler();
                       const stream = self.get_media_stream();
                       if (stream) {
                         stream.set_playing(false);
@@ -1040,9 +1057,14 @@ export class BooruImage {
                       }
                       self.set_media_stream(null);
                       videoWidget = null;
-                    });
+                    };
+                    const hUnrealize = self.connect("unrealize", teardown);
 
-                    onCleanup(() => self.disconnect(hStream));
+                    onCleanup(() => {
+                      self.disconnect(hStream);
+                      self.disconnect(hUnrealize);
+                      teardown();
+                    });
                   }}
                 />
               </box>

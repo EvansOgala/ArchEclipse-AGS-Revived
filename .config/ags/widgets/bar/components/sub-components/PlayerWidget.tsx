@@ -3,7 +3,7 @@ import AstalApps from "gi://AstalApps";
 import AstalMpris from "gi://AstalMpris";
 import GLib from "gi://GLib";
 import { connectPopoverEvents } from "../../../../utils/window";
-import { timeout } from "ags/time";
+import { timeout, Timer } from "ags/time";
 import { Gtk } from "ags/gtk4";
 import Cava from "../../../Cava";
 import Picture from "../../../Picture";
@@ -115,14 +115,23 @@ export default ({
                         <revealer
                           transitionType={Gtk.RevealerTransitionType.SLIDE_LEFT}
                           $={(self) => {
-                            player.connect("notify::playback-status", (s) => {
-                              const revealSequence = () => {
+                            let hideTimer: Timer | null = null;
+                            const handlerId = player.connect(
+                              "notify::playback-status",
+                              () => {
+                                hideTimer?.cancel();
                                 self.reveal_child = true;
-                                timeout(5000, () => {
+                                hideTimer = timeout(5000, () => {
                                   self.reveal_child = false;
+                                  hideTimer = null;
                                 });
-                              };
-                              revealSequence();
+                              },
+                            );
+
+                            self.connect("destroy", () => {
+                              player.disconnect(handlerId);
+                              hideTimer?.cancel();
+                              hideTimer = null;
                             });
                           }}
                         >

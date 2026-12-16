@@ -146,6 +146,10 @@ export default ({
 
         self.add_controller(gestureClick);
         unsubscribe = createBinding(player, "position").subscribe(updateValue);
+        self.connect("destroy", () => {
+          unsubscribe?.();
+          unsubscribe = null;
+        });
       }}
       visible={createBinding(player, "length")((l) => l > 0)}
     />
@@ -224,9 +228,10 @@ export default ({
       hexpand
       $={(self) => {
         // Slide animation only for text titles
-        createBinding(player, "title").subscribe(() => {
+        const unsubscribe = createBinding(player, "title").subscribe(() => {
           switchText(slideDirection.get() || "next");
         });
+        self.connect("destroy", unsubscribe);
       }}
     >
       {/* Main blurred background cover art using protected binding */}
