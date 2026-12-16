@@ -175,7 +175,9 @@ The standalone Settings app opens from the bar's quick controls. Its Wi-Fi page
 uses NetworkManager's `nmcli`; protected networks prompt for credentials in a
 terminal rather than exposing the password in a process argument. The Tools &
 Extensions page manages the existing custom actions and does not load
-third-party plugins.
+third-party plugins. The Settings window adapts to the configured UI scale and
+stays within the active monitor's available space; the Now card also follows
+the configured scale.
 
 ### Application Launcher (Rofi Replacement)
 

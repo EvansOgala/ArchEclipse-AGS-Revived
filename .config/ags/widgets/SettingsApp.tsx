@@ -4,6 +4,7 @@ import app from "ags/gtk4/app";
 import { execAsync } from "ags/process";
 import Pango from "gi://Pango";
 import { getMonitorName } from "../utils/monitor";
+import { globalSettings } from "../variables";
 import CustomScripts from "./leftPanel/components/CustomScripts";
 import SettingsWidget from "./leftPanel/components/SettingsWidget";
 
@@ -45,6 +46,13 @@ export default function SettingsApp({
   setup: (self: Gtk.Window) => void;
 }) {
   const monitorName = getMonitorName(monitor);
+  const geometry = monitor.get_geometry();
+  const windowWidth = globalSettings(({ ui }) =>
+    Math.min(ui.scale.value * 90, Math.floor(geometry.width * 0.9)),
+  );
+  const windowHeight = globalSettings(({ ui }) =>
+    Math.min(ui.scale.value * 70, Math.floor(geometry.height * 0.88)),
+  );
   const [page, setPage] = createState<SettingsPage>("desktop");
   const [networks, setNetworks] = createState<WifiNetwork[]>([]);
   const [wifiStatus, setWifiStatus] = createState("Select Refresh to scan nearby networks.");
@@ -141,15 +149,15 @@ export default function SettingsApp({
       application={app}
       class="settings-app-window"
       title="ArchEclipse Settings"
-      defaultWidth={900}
-      defaultHeight={760}
+      defaultWidth={windowWidth}
+      defaultHeight={windowHeight}
       visible={false}
       layer={Astal.Layer.OVERLAY}
       keymode={Astal.Keymode.ON_DEMAND}
       exclusivity={Astal.Exclusivity.IGNORE}
       anchor={Astal.WindowAnchor.TOP | Astal.WindowAnchor.RIGHT}
-      marginTop={28}
-      marginRight={28}
+      marginTop={globalSettings(({ ui }) => Math.round(ui.scale.value * 2.8))}
+      marginRight={globalSettings(({ ui }) => Math.round(ui.scale.value * 2.8))}
       $={(self) => {
         setup(self);
         (self as any).openSettings = (selectedPage: SettingsPage = "desktop") => {
@@ -160,7 +168,13 @@ export default function SettingsApp({
         };
       }}
     >
-      <box class="settings-app" orientation={Gtk.Orientation.VERTICAL} spacing={14}>
+      <box
+        class="settings-app"
+        orientation={Gtk.Orientation.VERTICAL}
+        spacing={globalSettings(({ ui }) => Math.round(ui.scale.value * 1.4))}
+        widthRequest={windowWidth}
+        heightRequest={windowHeight}
+      >
         <box class="settings-app-header" spacing={12}>
           <box orientation={Gtk.Orientation.VERTICAL} hexpand>
             <label class="settings-app-title" label="Settings" xalign={0} />

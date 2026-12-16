@@ -4,10 +4,9 @@
 
 .now-card {
   @include module;
-  min-width: 330px;
-  padding: 18px;
+  padding: $SCALE * 1.8;
   border: 1px solid rgba($foreground, 0.12);
-  border-radius: 18px;
+  border-radius: $SCALE * 1.8;
   background: rgba($background, 0.96);
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.32);
 

@@ -5,7 +5,13 @@ import { createBinding, createComputed, With } from "ags";
 import GLib from "gi://GLib";
 import Pango from "gi://Pango";
 import { getMonitorName } from "../utils/monitor";
-import { date_less, date_more, systemResourcesData, weatherData } from "../variables";
+import {
+  date_less,
+  date_more,
+  globalSettings,
+  systemResourcesData,
+  weatherData,
+} from "../variables";
 import Picture from "./Picture";
 
 const mpris = AstalMpris.get_default();
@@ -30,6 +36,13 @@ export default function NowCard({
   setup: (self: Gtk.Window) => void;
 }) {
   const monitorName = getMonitorName(monitor);
+  const geometry = monitor.get_geometry();
+  const cardWidth = globalSettings(({ ui }) =>
+    Math.min(
+      ui.scale.value * 33,
+      Math.floor(geometry.width * 0.86) - ui.scale.value * 3.6,
+    ),
+  );
   const activePlayer = createComputed(() => {
     const players = createBinding(mpris, "players")();
     const ranked = players.map((player) => ({
@@ -56,8 +69,8 @@ export default function NowCard({
       keymode={Astal.Keymode.ON_DEMAND}
       exclusivity={Astal.Exclusivity.IGNORE}
       anchor={Astal.WindowAnchor.TOP | Astal.WindowAnchor.RIGHT}
-      marginTop={18}
-      marginRight={18}
+      marginTop={globalSettings(({ ui }) => Math.round(ui.scale.value * 1.8))}
+      marginRight={globalSettings(({ ui }) => Math.round(ui.scale.value * 1.8))}
       $={(self) => {
         setup(self);
         (self as any).toggleNowCard = () => {
@@ -69,7 +82,12 @@ export default function NowCard({
         };
       }}
     >
-      <box class="now-card" orientation={Gtk.Orientation.VERTICAL} spacing={14}>
+      <box
+        class="now-card"
+        orientation={Gtk.Orientation.VERTICAL}
+        spacing={globalSettings(({ ui }) => Math.round(ui.scale.value * 1.4))}
+        widthRequest={cardWidth}
+      >
         <box class="now-card-heading" spacing={10}>
           <box orientation={Gtk.Orientation.VERTICAL} hexpand>
             <label class="now-card-eyebrow" label="YOUR DESKTOP, RIGHT NOW" xalign={0} />
