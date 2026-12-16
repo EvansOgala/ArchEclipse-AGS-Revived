@@ -174,6 +174,38 @@ function WallpaperSwitcher() {
   );
 }
 
+function NowCardToggle() {
+  return (
+    <button
+      label="󰋚"
+      tooltipText="Desktop Now card"
+      onClicked={(self) => {
+        const name = (self.get_root() as any).monitorName;
+        const window = app.get_window(`now-card-${name}`) as any;
+        window?.toggleNowCard?.();
+      }}
+    />
+  );
+}
+
+function SettingsAppToggle() {
+  return (
+    <button
+      label="󰒓"
+      tooltipText="Settings"
+      onClicked={(self) => {
+        const name = (self.get_root() as any).monitorName;
+        const window = app.get_window(`settings-app-${name}`) as any;
+        if (window?.openSettings) window.openSettings();
+        else {
+          window?.show();
+          window?.present();
+        }
+      }}
+    />
+  );
+}
+
 function AppLauncher() {
   return (
     <button
@@ -355,6 +387,8 @@ export default () => {
         <Theme />
 
         <DndToggle />
+        <NowCardToggle />
+        <SettingsAppToggle />
         <UserPanel />
         <AppLauncher />
         <WallpaperSwitcher />

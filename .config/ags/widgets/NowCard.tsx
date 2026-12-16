@@ -1,0 +1,190 @@
+import AstalMpris from "gi://AstalMpris";
+import { Gtk, Astal, Gdk } from "ags/gtk4";
+import app from "ags/gtk4/app";
+import { createBinding, createComputed, With } from "ags";
+import GLib from "gi://GLib";
+import Pango from "gi://Pango";
+import { getMonitorName } from "../utils/monitor";
+import { date_less, date_more, systemResourcesData, weatherData } from "../variables";
+import Picture from "./Picture";
+
+const mpris = AstalMpris.get_default();
+const DEFAULT_COVER = `${GLib.get_home_dir()}/.config/ags/assets/player/player_default.png`;
+
+const weatherSymbol = (code?: number) => {
+  if (code === 0) return "󰖙";
+  if (code === 1 || code === 2) return "󰖐";
+  if (code === 3) return "󰖑";
+  if (code != null && code >= 95) return "󰖓";
+  if (code != null && code >= 71 && code <= 86) return "󰖘";
+  if (code != null && ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)))
+    return "󰖗";
+  return "󰖙";
+};
+
+export default function NowCard({
+  monitor,
+  setup,
+}: {
+  monitor: Gdk.Monitor;
+  setup: (self: Gtk.Window) => void;
+}) {
+  const monitorName = getMonitorName(monitor);
+  const activePlayer = createComputed(() => {
+    const players = createBinding(mpris, "players")();
+    const ranked = players.map((player) => ({
+      player,
+      playing:
+        createBinding(player, "playbackStatus")() ===
+        AstalMpris.PlaybackStatus.PLAYING,
+      title: createBinding(player, "title")(),
+    }));
+    return ranked.find(({ playing }) => playing)?.player ??
+      ranked.find(({ title }) => !!title)?.player ??
+      null;
+  });
+
+  return (
+    <window
+      gdkmonitor={monitor}
+      name={`now-card-${monitorName}`}
+      namespace="now-card"
+      application={app}
+      class="now-card-window"
+      visible={false}
+      layer={Astal.Layer.OVERLAY}
+      keymode={Astal.Keymode.ON_DEMAND}
+      exclusivity={Astal.Exclusivity.IGNORE}
+      anchor={Astal.WindowAnchor.TOP | Astal.WindowAnchor.RIGHT}
+      marginTop={18}
+      marginRight={18}
+      $={(self) => {
+        setup(self);
+        (self as any).toggleNowCard = () => {
+          if (self.visible) self.hide();
+          else {
+            self.show();
+            self.present();
+          }
+        };
+      }}
+    >
+      <box class="now-card" orientation={Gtk.Orientation.VERTICAL} spacing={14}>
+        <box class="now-card-heading" spacing={10}>
+          <box orientation={Gtk.Orientation.VERTICAL} hexpand>
+            <label class="now-card-eyebrow" label="YOUR DESKTOP, RIGHT NOW" xalign={0} />
+            <label class="now-card-time" label={date_less} xalign={0} />
+            <label class="now-card-date" label={date_more} xalign={0} />
+          </box>
+          <button
+            class="now-card-close"
+            label="×"
+            tooltipText="Close"
+            onClicked={() => app.get_window(`now-card-${monitorName}`)?.hide()}
+          />
+        </box>
+
+        <box class="now-card-weather" spacing={10}>
+          <label
+            class="now-card-symbol"
+            label={weatherData((weather) =>
+              weatherSymbol(weather?.current.weather_code),
+            )}
+          />
+          <label
+            class="now-card-weather-text"
+            label={weatherData((weather) =>
+              weather
+                ? `${weather.current.temp}${weather.current.temp_unit} · ${weather.city ?? "Local weather"}`
+                : "Weather unavailable",
+            )}
+            xalign={0}
+            hexpand
+          />
+        </box>
+
+        <box class="now-card-player" orientation={Gtk.Orientation.VERTICAL} spacing={10}>
+          <label class="now-card-section" label="NOW PLAYING" xalign={0} />
+          <With value={activePlayer}>
+            {(player) =>
+              player ? (
+                <box spacing={12}>
+                  <Picture
+                    class="now-card-cover"
+                    width={76}
+                    height={76}
+                    file={createBinding(player, "coverArt")((art) =>
+                      art || DEFAULT_COVER,
+                    )}
+                  />
+                  <box orientation={Gtk.Orientation.VERTICAL} spacing={5} hexpand>
+                    <label
+                      class="now-card-track"
+                      label={createBinding(player, "title")((title) => title || "Unknown track")}
+                      xalign={0}
+                      ellipsize={Pango.EllipsizeMode.END}
+                      maxWidthChars={28}
+                    />
+                    <label
+                      class="now-card-artist"
+                      label={createBinding(player, "artist")((artist) => artist || "Unknown artist")}
+                      xalign={0}
+                      ellipsize={Pango.EllipsizeMode.END}
+                      maxWidthChars={28}
+                    />
+                    <box class="now-card-controls" spacing={8}>
+                      <button
+                        label="󰒮"
+                        tooltipText="Previous track"
+                        onClicked={() => player.previous()}
+                      />
+                      <button
+                        label={createBinding(player, "playbackStatus")((status) =>
+                          status === AstalMpris.PlaybackStatus.PLAYING ? "󰏤" : "󰐊",
+                        )}
+                        tooltipText="Play or pause"
+                        onClicked={() => player.play_pause()}
+                      />
+                      <button
+                        label="󰒭"
+                        tooltipText="Next track"
+                        onClicked={() => player.next()}
+                      />
+                    </box>
+                  </box>
+                </box>
+              ) : (
+                <label class="now-card-empty" label="Nothing playing at the moment" xalign={0} />
+              )
+            }
+          </With>
+        </box>
+
+        <With value={systemResourcesData}>
+          {(stats) => (
+            <box class="now-card-system" spacing={8}>
+              <label
+                label={stats ? `CPU ${stats.cpuLoad.toFixed(0)}%` : "CPU —"}
+                hexpand
+                xalign={0}
+              />
+              <label
+                label={stats ? `RAM ${stats.ramUsage.toFixed(0)}%` : "RAM —"}
+                xalign={1}
+              />
+            </box>
+          )}
+        </With>
+
+        <button
+          class="now-card-settings"
+          label="Open Settings"
+          onClicked={() => {
+            app.get_window(`settings-app-${monitorName}`)?.show();
+            app.get_window(`settings-app-${monitorName}`)?.present();
+          }}
+        />
+      </box>
+    </window>
+  );
+}

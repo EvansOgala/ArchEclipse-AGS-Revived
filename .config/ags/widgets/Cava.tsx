@@ -15,6 +15,9 @@ const DEFAULT_BAR_COUNT = 12;
 let cavaValues: number[] | null = null;
 let globalSignalId: number | null = null;
 let refCount = 0;
+const [audioEnergy, setAudioEnergy] = createState(0);
+
+export { audioEnergy as cavaEnergy };
 
 // Small lightweight throttle/coalesce helper
 function scheduleCoalesced(fn: () => void, delayMs: number) {
@@ -45,6 +48,12 @@ function ensureCavaConnected() {
     globalSignalId =
       cava?.connect("notify::values", () => {
         cavaValues = cava.get_values() || null;
+        const values = cavaValues ?? [];
+        const energy = values.length
+          ? values.reduce((total, value) => total + Math.max(0, value), 0) /
+            values.length
+          : 0;
+        setAudioEnergy(Math.min(1, energy));
         // Notify all widgets about new values. Snapshot the callbacks
         // first: widgets can be destroyed/created synchronously as a
         // reaction to this same notification (e.g. MPRIS players
@@ -66,6 +75,7 @@ function ensureCavaConnected() {
 function releaseCavaConnection() {
   refCount--;
   if (refCount === 0 && globalSignalId !== null) {
+    setAudioEnergy(0);
     const idToDisconnect = globalSignalId;
     // We may be called from inside the "notify::values" handler itself
     // (e.g. a player disappears and its widget is destroyed synchronously

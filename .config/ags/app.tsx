@@ -27,6 +27,8 @@ import { Gtk } from "ags/gtk4";
 import AlwaysOnWidget from "./widgets/AlwaysOnWidget";
 import WelcomeScreen from "./widgets/WelcomeScreen";
 import WorkspaceOverview from "./widgets/WorkspaceOverview";
+import NowCard from "./widgets/NowCard";
+import SettingsApp from "./widgets/SettingsApp";
 import { ensureAuthServerRunning } from "./utils/auth-session";
 import { startFastfetchPinsSync } from "./services/fastfetch";
 import { isRecording, toggleRecording } from "./services/record.service";
@@ -55,6 +57,8 @@ const perMonitorDisplay = () => {
     KeyStrokeVisualizer,
     WelcomeScreen,
     WorkspaceOverview,
+    NowCard,
+    SettingsApp,
   ];
 
   return (
@@ -131,6 +135,21 @@ app.start({
       if (overview?.openOverview) overview.openOverview();
       else overview?.show();
       response("Workspace overview opened.");
+      return;
+    } else if (cmd === "now") {
+      const nowCard = app.get_window(`now-card-${monitor}`) as any;
+      if (nowCard?.toggleNowCard) nowCard.toggleNowCard();
+      else nowCard?.show();
+      response("Desktop Now card toggled.");
+      return;
+    } else if (cmd === "settings") {
+      const settings = app.get_window(`settings-app-${monitor}`) as any;
+      if (settings?.openSettings) settings.openSettings();
+      else {
+        settings?.show();
+        settings?.present();
+      }
+      response("Settings opened.");
       return;
     } else if (cmd == "clipboard") {
       activateState("search");

@@ -23,6 +23,11 @@ export default function Picture({
   info,
   $,
 }: PictureProps) {
+  const fileForImage = (path: string) =>
+    /^[a-z][a-z0-9+.-]*:/i.test(path)
+      ? Gio.File.new_for_uri(path)
+      : Gio.File.new_for_path(path);
+
   return (
     <overlay
       class="image"
@@ -58,8 +63,8 @@ export default function Picture({
         file={
           file != undefined
             ? typeof file === "string"
-              ? Gio.File.new_for_path(file)
-              : file!((f) => Gio.File.new_for_path(f))
+              ? fileForImage(file)
+              : file!((f) => fileForImage(f))
             : undefined
         }
         paintable={

@@ -1,0 +1,81 @@
+.settings-app-window {
+  background: transparent;
+}
+
+.settings-app {
+  @include module;
+  min-width: 820px;
+  min-height: 660px;
+  padding: 20px;
+  border: 1px solid rgba($foreground, 0.12);
+  border-radius: 18px;
+  background: rgba($background, 0.98);
+  box-shadow: 0 18px 56px rgba(0, 0, 0, 0.38);
+}
+
+.settings-app-header {
+  .settings-app-title {
+    color: $foreground;
+    font-size: 1.6em;
+    font-weight: 700;
+  }
+
+  .settings-app-subtitle,
+  .settings-app-muted {
+    color: $foreground-secondary;
+    font-size: 0.88em;
+  }
+
+  .settings-app-close {
+    min-width: 32px;
+    min-height: 32px;
+    padding: 0;
+  }
+}
+
+.settings-app-tabs {
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba($foreground-secondary, 0.2);
+
+  .settings-app-tab {
+    padding: 8px 12px;
+    border-radius: 9px;
+    color: $foreground-secondary;
+
+    &.active {
+      background: rgba($secondary, 0.18);
+      color: $foreground;
+    }
+  }
+}
+
+.settings-app-content {
+  min-height: 0;
+}
+
+.settings-app-desktop,
+.settings-app-tools,
+.settings-app-wifi {
+  min-height: 0;
+}
+
+.settings-app-wifi {
+  .settings-app-section-title {
+    font-size: 1.15em;
+    font-weight: 700;
+  }
+
+  .settings-app-network-list {
+    padding: 2px;
+  }
+
+  .settings-app-network {
+    padding: 12px;
+    border-radius: 10px;
+    background: rgba($foreground, 0.05);
+
+    .settings-app-network-name {
+      font-weight: 700;
+    }
+  }
+}

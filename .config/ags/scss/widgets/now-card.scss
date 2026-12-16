@@ -1,0 +1,73 @@
+.now-card-window {
+  background: transparent;
+}
+
+.now-card {
+  @include module;
+  min-width: 330px;
+  padding: 18px;
+  border: 1px solid rgba($foreground, 0.12);
+  border-radius: 18px;
+  background: rgba($background, 0.96);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.32);
+
+  .now-card-eyebrow,
+  .now-card-section {
+    color: $foreground-secondary;
+    font-size: 0.72em;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+
+  .now-card-time {
+    color: $foreground;
+    font-size: 1.8em;
+    font-weight: 700;
+  }
+
+  .now-card-date,
+  .now-card-artist,
+  .now-card-muted,
+  .now-card-empty {
+    color: $foreground-secondary;
+  }
+
+  .now-card-close {
+    min-width: 30px;
+    min-height: 30px;
+    padding: 0;
+  }
+
+  .now-card-weather,
+  .now-card-player,
+  .now-card-system {
+    padding: 12px;
+    border-radius: 12px;
+    background: rgba($foreground, 0.055);
+  }
+
+  .now-card-symbol {
+    font-size: 1.35em;
+  }
+
+  .now-card-cover {
+    border-radius: 10px;
+  }
+
+  .now-card-track {
+    color: $foreground;
+    font-weight: 700;
+  }
+
+  .now-card-controls button {
+    min-width: 30px;
+    min-height: 28px;
+    padding: 3px 6px;
+  }
+
+  .now-card-settings {
+    @include button;
+    padding: 8px;
+    border-radius: 10px;
+  }
+}

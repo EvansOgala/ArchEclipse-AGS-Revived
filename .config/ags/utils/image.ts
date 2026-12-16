@@ -4,8 +4,9 @@ import GdkPixbuf from "gi://GdkPixbuf";
 import GLib from "gi://GLib";
 
 export function getDominantColor(imagePath: string) {
+  const scriptPath = `${GLib.get_home_dir()}/.config/ags/scripts/get-image-color.sh`;
   return exec(
-    `bash ${GLib.get_home_dir()}/.config/ags/scripts/get-image-color.sh ${imagePath}`,
+    `bash ${GLib.shell_quote(scriptPath)} ${GLib.shell_quote(imagePath)}`,
   );
 }
 

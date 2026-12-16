@@ -165,9 +165,17 @@ The bar is fully modular — widgets are swappable at runtime. Current slots inc
 - Media player (MPRIS)
 - System tray
 - Quick settings for volume, brightness, theme, and Do Not Disturb, with fork update status and an updater shortcut
+- Audio-reactive, album-art-tinted media glow and a desktop Now card for music, weather, time, and system status
+- A standalone Settings app for desktop/bar configuration, NetworkManager Wi-Fi, and existing custom actions
 - Notification popups
 - Live crypto price display
 - First-run guided tour with a shortcut reference
+
+The standalone Settings app opens from the bar's quick controls. Its Wi-Fi page
+uses NetworkManager's `nmcli`; protected networks prompt for credentials in a
+terminal rather than exposing the password in a process argument. The Tools &
+Extensions page manages the existing custom actions and does not load
+third-party plugins.
 
 ### Application Launcher (Rofi Replacement)
 

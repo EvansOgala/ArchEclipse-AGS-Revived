@@ -1,12 +1,12 @@
 import AstalMpris from "gi://AstalMpris";
 import { getDominantColor } from "../utils/image";
 import { Gtk } from "ags/gtk4";
-import { createBinding, createState, Accessor } from "ags";
+import { createBinding, createComputed, createState, Accessor } from "ags";
 import Picture from "./Picture";
 import GLib from "gi://GLib";
 import Pango from "gi://Pango";
 import AstalApps from "gi://AstalApps";
-import Cava from "./Cava";
+import Cava, { cavaEnergy } from "./Cava";
 
 export default ({
   player,
@@ -58,6 +58,19 @@ export default ({
     player,
     "playbackStatus",
   )((status) => status === AstalMpris.PlaybackStatus.PLAYING);
+
+  const auraStyle = createComputed(() => {
+    const color = dominantColor().trim();
+    const colorMatch = /^#?([0-9a-f]{6})$/i.exec(color);
+    const hex = colorMatch?.[1] ?? "8472c8";
+    const red = parseInt(hex.slice(0, 2), 16);
+    const green = parseInt(hex.slice(2, 4), 16);
+    const blue = parseInt(hex.slice(4, 6), 16);
+    const energy = isPlaying() ? cavaEnergy() : 0;
+    const blur = Math.round(10 + energy * 28);
+    const opacity = (0.08 + energy * 0.26).toFixed(2);
+    return `box-shadow: 0 0 ${blur}px rgba(${red}, ${green}, ${blue}, ${opacity}); border: 1px solid rgba(${red}, ${green}, ${blue}, ${opacity});`;
+  });
 
   function lengthStr(length: number) {
     const min = Math.floor(length / 60);
@@ -249,6 +262,7 @@ export default ({
 
         <box
           class={"main"}
+          css={auraStyle}
           spacing={5}
           orientation={Gtk.Orientation.VERTICAL}
           hexpand
