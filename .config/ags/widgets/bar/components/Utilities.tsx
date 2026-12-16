@@ -217,18 +217,24 @@ function ResourceMonitor() {
   );
 }
 
-function ControlPanelButton() {
+function ControlPanelButton({ monitorName }: { monitorName: string }) {
   return (
     <menubutton $={(self) => connectPopoverEvents(self, "barWindow")}>
       <label label="󱗼" />
       <popover>
-        <ControlPanel />
+        <ControlPanel monitorName={monitorName} />
       </popover>
     </menubutton>
   );
 }
 
-export default ({ halign }: { halign?: Gtk.Align | Accessor<Gtk.Align> }) => {
+export default ({
+  monitorName,
+  halign,
+}: {
+  monitorName: string;
+  halign?: Gtk.Align | Accessor<Gtk.Align>;
+}) => {
   return (
     <box class="utilities" spacing={5} halign={halign}>
       <Battery />
@@ -236,7 +242,7 @@ export default ({ halign }: { halign?: Gtk.Align | Accessor<Gtk.Align> }) => {
       <Volume />
       <Tray />
       <ResourceMonitor />
-      <ControlPanelButton />
+      <ControlPanelButton monitorName={monitorName} />
     </box>
   );
 };

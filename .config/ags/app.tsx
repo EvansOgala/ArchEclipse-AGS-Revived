@@ -20,6 +20,7 @@ import UserPanel from "./widgets/UserPanel";
 import NotificationPopups from "./widgets/NotificationPopups";
 import { createBinding, For, onCleanup, This } from "ags";
 import Notifd from "gi://AstalNotifd";
+import Hyprland from "gi://AstalHyprland";
 import KeyStrokeVisualizer from "./widgets/KeyStrokeVisualizer";
 import { leftPanelWidgetSelectors } from "./constants/widget.constants";
 import { setGlobalSetting } from "./variables";
@@ -34,6 +35,7 @@ import { startFastfetchPinsSync } from "./services/fastfetch";
 import { isRecording, toggleRecording } from "./services/record.service";
 import { setSearchQuery } from "./widgets/bar/barStates/SearchBar";
 const Notification = Notifd.get_default();
+const hyprland = Hyprland.get_default();
 
 const perMonitorDisplay = () => {
   const monitors = createBinding(app, "monitors");
@@ -143,13 +145,21 @@ app.start({
       response("Desktop Now card toggled.");
       return;
     } else if (cmd === "settings") {
-      const settings = app.get_window(`settings-app-${monitor}`) as any;
-      if (settings?.openSettings) settings.openSettings();
-      else {
-        settings?.show();
-        settings?.present();
+      const targetMonitor = monitor || hyprland.focusedMonitor?.name;
+      const settings = targetMonitor
+        ? (app.get_window(`settings-app-${targetMonitor}`) as any)
+        : null;
+      if (!settings) {
+        response("Settings window not found.");
+        return;
       }
-      response("Settings opened.");
+
+      if (settings.openSettings) settings.openSettings();
+      else {
+        settings.show();
+        settings.present();
+      }
+      response(`Settings opened on ${targetMonitor}.`);
       return;
     } else if (cmd == "clipboard") {
       activateState("search");

@@ -506,7 +506,7 @@ export default ({
   const t0 = GLib.get_monotonic_time();
   const workspaces = (<Workspaces />) as Gtk.Widget;
   const information = (<Information />) as Gtk.Widget;
-  const utilities = (<Utilities />) as Gtk.Widget;
+  const utilities = (<Utilities monitorName={monitorName} />) as Gtk.Widget;
   const workspacesCompact = (<WorkspacesCompact />) as Gtk.Widget;
   const battery = (<Battery />) as Gtk.Widget;
   const volume = (<Volume />) as Gtk.Widget;

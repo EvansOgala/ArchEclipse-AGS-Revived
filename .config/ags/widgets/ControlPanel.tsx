@@ -188,18 +188,25 @@ function NowCardToggle() {
   );
 }
 
-function SettingsAppToggle() {
+function SettingsAppToggle({ monitorName }: { monitorName: string }) {
   return (
     <button
       label="󰒓"
       tooltipText="Settings"
-      onClicked={(self) => {
-        const name = (self.get_root() as any).monitorName;
-        const window = app.get_window(`settings-app-${name}`) as any;
-        if (window?.openSettings) window.openSettings();
+      onClicked={() => {
+        const window = app.get_window(`settings-app-${monitorName}`) as any;
+        if (!window) {
+          notify({
+            summary: "Settings unavailable",
+            body: `No Settings window is registered for ${monitorName}.`,
+          });
+          return;
+        }
+
+        if (window.openSettings) window.openSettings();
         else {
-          window?.show();
-          window?.present();
+          window.show();
+          window.present();
         }
       }}
     />
@@ -372,7 +379,7 @@ function RepositoryUpdates() {
   );
 }
 
-export default () => {
+export default ({ monitorName }: { monitorName: string }) => {
   return (
     <box
       class="control-panel"
@@ -388,7 +395,7 @@ export default () => {
 
         <DndToggle />
         <NowCardToggle />
-        <SettingsAppToggle />
+        <SettingsAppToggle monitorName={monitorName} />
         <UserPanel />
         <AppLauncher />
         <WallpaperSwitcher />
