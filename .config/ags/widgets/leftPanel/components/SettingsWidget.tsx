@@ -21,6 +21,7 @@ import { WidgetSelector } from "../../../interfaces/widgetSelector.interface";
 import { refreshCss } from "../../../utils/scss";
 import { timeout } from "ags/time";
 import { hyprThemeConfPath } from "../../../constants/path.constants";
+import WorkspaceScenes from "./WorkspaceScenes";
 const hyprland = Hyprland.get_default();
 
 const hyprCustomDir: string = "$HOME/.config/hypr/config/custom";
@@ -676,6 +677,7 @@ export default () => {
         }
       >
         <box orientation={Gtk.Orientation.VERTICAL} spacing={16}>
+          <WorkspaceScenes />
           <box
             class={"category"}
             orientation={Gtk.Orientation.VERTICAL}

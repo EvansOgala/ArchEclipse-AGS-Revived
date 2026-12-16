@@ -260,6 +260,19 @@ SUPER + CTRL + LEFT  = Move to left monitor
 SUPER + CTRL + RIGHT = Move to right monitor
 ```
 
+## Workspace Scenes
+
+Open the **Settings** panel and use **Workspace Scenes** to save the current
+window placements, workspace wallpapers, and focused workspace. A saved scene
+can also include app launch commands assigned to specific workspaces.
+
+Window snapshots can move windows back while those original windows are still
+open. Add launch commands for apps that should be opened again when restoring a
+scene. Optionally enter an app's window class to avoid launching another
+instance when one is already open. Commands run as your user through Hyprland,
+so only add commands you trust. Scene definitions are stored locally in
+`~/.config/ags/cache/workspace-scenes.json`.
+
 ### Manual Drag
 
 Floating windows: `SUPER` + Left click + drag
