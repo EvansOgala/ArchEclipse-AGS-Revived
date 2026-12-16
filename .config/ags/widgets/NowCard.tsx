@@ -1,10 +1,13 @@
 import AstalMpris from "gi://AstalMpris";
 import { Gtk, Astal, Gdk } from "ags/gtk4";
 import app from "ags/gtk4/app";
-import { createBinding, createComputed, With } from "ags";
+import { createBinding, createComputed, createState, With } from "ags";
 import GLib from "gi://GLib";
 import Pango from "gi://Pango";
+import { interval } from "ags/time";
 import { getMonitorName } from "../utils/monitor";
+import { notify } from "../utils/notification";
+import { workspaceAmbienceClass } from "../services/workspace-ambience";
 import {
   date_less,
   date_more,
@@ -56,6 +59,30 @@ export default function NowCard({
       ranked.find(({ title }) => !!title)?.player ??
       null;
   });
+  const [timerRemaining, setTimerRemaining] = createState(0);
+  const [calendarVisible, setCalendarVisible] = createState(false);
+  let countdown: ReturnType<typeof interval> | null = null;
+
+  const startTimer = (minutes: number) => {
+    countdown?.cancel();
+    const deadline = Date.now() + minutes * 60_000;
+    setTimerRemaining(minutes * 60);
+    countdown = interval(1000, () => {
+      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setTimerRemaining(remaining);
+      if (remaining === 0) {
+        countdown?.cancel();
+        countdown = null;
+        notify({ summary: "Timer complete", body: `${minutes}-minute timer finished.` });
+      }
+    });
+  };
+
+  const stopTimer = () => {
+    countdown?.cancel();
+    countdown = null;
+    setTimerRemaining(0);
+  };
 
   return (
     <window
@@ -73,6 +100,7 @@ export default function NowCard({
       marginRight={globalSettings(({ ui }) => Math.round(ui.scale.value * 1.8))}
       $={(self) => {
         setup(self);
+        self.connect("destroy", stopTimer);
         (self as any).toggleNowCard = () => {
           if (self.visible) self.hide();
           else {
@@ -83,7 +111,9 @@ export default function NowCard({
       }}
     >
       <box
-        class="now-card"
+        class={createComputed(
+          () => `now-card ${workspaceAmbienceClass()}`,
+        )}
         orientation={Gtk.Orientation.VERTICAL}
         spacing={globalSettings(({ ui }) => Math.round(ui.scale.value * 1.4))}
         widthRequest={cardWidth}
@@ -119,6 +149,52 @@ export default function NowCard({
             xalign={0}
             hexpand
           />
+        </box>
+
+        <box class="now-card-productivity" orientation={Gtk.Orientation.VERTICAL} spacing={8}>
+          <box spacing={8}>
+            <label class="now-card-section" label="QUICK TIMER" xalign={0} hexpand />
+            <label
+              class="now-card-timer-status"
+              label={timerRemaining((seconds) =>
+                seconds > 0
+                  ? `Running · ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`
+                  : "Set a reminder",
+              )}
+              xalign={1}
+            />
+          </box>
+          <box class="now-card-timer-controls" spacing={6}>
+            {[5, 15, 30].map((minutes) => (
+              <button
+                label={`${minutes} min`}
+                onClicked={() => startTimer(minutes)}
+              />
+            ))}
+            <button
+              label={calendarVisible((visible) => visible ? "Hide calendar" : "Calendar")}
+              hexpand
+              onClicked={() => setCalendarVisible(!calendarVisible.peek())}
+            />
+            <button
+              class="now-card-timer-stop"
+              label="×"
+              tooltipText="Cancel timer"
+              visible={timerRemaining((seconds) => seconds > 0)}
+              onClicked={stopTimer}
+            />
+          </box>
+          <revealer
+            revealChild={calendarVisible}
+            transitionType={Gtk.RevealerTransitionType.SLIDE_DOWN}
+            transitionDuration={180}
+          >
+            <Gtk.Calendar
+              class="now-card-calendar"
+              canFocus={false}
+              focusOnClick={false}
+            />
+          </revealer>
         </box>
 
         <box class="now-card-player" orientation={Gtk.Orientation.VERTICAL} spacing={10}>

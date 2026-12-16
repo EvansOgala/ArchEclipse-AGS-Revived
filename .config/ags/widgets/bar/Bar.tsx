@@ -30,6 +30,7 @@ import Brightness from "../../services/brightness";
 import BrightnessWidget from "./components/sub-components/BrightnessWidget";
 import Recording from "./components/sub-components/Recording";
 import { isRecording } from "../../services/record.service";
+import { workspaceAmbienceClass } from "../../services/workspace-ambience";
 import AstalMpris from "gi://AstalMpris";
 import Hyprland from "gi://AstalHyprland";
 import PlayerWidget, {
@@ -747,7 +748,7 @@ export default ({
           class={createComputed(() => {
             const state = barState();
             const onTop = barOnTop();
-            return `bar ${state} ${onTop ? "top" : "bottom"}`;
+            return `bar ${state} ${onTop ? "top" : "bottom"} ${workspaceAmbienceClass()}`;
           })}
           $type="center"
           widthRequest={createComputed(() =>

@@ -165,8 +165,9 @@ The bar is fully modular — widgets are swappable at runtime. Current slots inc
 - Media player (MPRIS)
 - System tray
 - Quick settings for volume, brightness, theme, and Do Not Disturb, with fork update status and an updater shortcut
-- Audio-reactive, album-art-tinted media glow and a desktop Now card for music, weather, time, and system status
-- A standalone Settings app for desktop/bar configuration, NetworkManager Wi-Fi, and existing custom actions
+- Audio-reactive, album-art-tinted media glow and a desktop Now card for music, weather, calendar, quick timers, and system status
+- A standalone Settings app for desktop/bar configuration, Focus Modes, NetworkManager Wi-Fi radio and saved profiles, and existing custom actions
+- Workspace-specific palette accents that softly respond to music, plus more consistent wallpaper-derived theme colors
 - Notification popups
 - Live crypto price display
 - First-run guided tour with a shortcut reference
@@ -177,7 +178,8 @@ terminal rather than exposing the password in a process argument. The Tools &
 Extensions page manages the existing custom actions and does not load
 third-party plugins. The Settings window adapts to the configured UI scale and
 stays within the active monitor's available space; the Now card also follows
-the configured scale.
+the configured scale. Focus Mode workspace assignments are optional and stored
+locally; only explicitly assigned workspaces trigger automatic mode changes.
 
 ### Application Launcher (Rofi Replacement)
 

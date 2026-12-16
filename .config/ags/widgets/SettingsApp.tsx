@@ -1,4 +1,4 @@
-import { createState, For } from "ags";
+import { createComputed, createState, For } from "ags";
 import { Astal, Gdk, Gtk } from "ags/gtk4";
 import app from "ags/gtk4/app";
 import { execAsync } from "ags/process";
@@ -7,14 +7,21 @@ import { getMonitorName } from "../utils/monitor";
 import { globalSettings } from "../variables";
 import CustomScripts from "./leftPanel/components/CustomScripts";
 import SettingsWidget from "./leftPanel/components/SettingsWidget";
+import FocusModes from "./FocusModes";
 
-type SettingsPage = "desktop" | "wifi" | "tools";
+type SettingsPage = "desktop" | "wifi" | "focus" | "tools";
 
 type WifiNetwork = {
   inUse: boolean;
   ssid: string;
   signal: number;
   security: string;
+};
+
+type WifiProfile = {
+  name: string;
+  autoConnect: boolean;
+  active: boolean;
 };
 
 function parseNmcliFields(line: string): string[] {
@@ -55,13 +62,83 @@ export default function SettingsApp({
   );
   const [page, setPage] = createState<SettingsPage>("desktop");
   const [networks, setNetworks] = createState<WifiNetwork[]>([]);
-  const [wifiStatus, setWifiStatus] = createState("Select Refresh to scan nearby networks.");
+  const [savedNetworks, setSavedNetworks] = createState<WifiProfile[]>([]);
+  const [wifiEnabled, setWifiEnabled] = createState(false);
+  const [wifiStatus, setWifiStatus] = createState("Open Wi-Fi to view nearby and saved networks.");
   const [busy, setBusy] = createState(false);
 
   const refreshNetworks = async () => {
     setBusy(true);
-    setWifiStatus("Scanning for Wi-Fi networks…");
+    setWifiStatus("Checking NetworkManager…");
     try {
+      const radio = await execAsync(["nmcli", "radio", "wifi"]);
+      const enabled = radio.trim() === "enabled";
+      setWifiEnabled(enabled);
+
+      const [profilesOutput, activeOutput] = await Promise.all([
+        execAsync([
+          "nmcli",
+          "--terse",
+          "--escape",
+          "yes",
+          "--fields",
+          "NAME,TYPE",
+          "connection",
+          "show",
+        ]),
+        execAsync([
+          "nmcli",
+          "--terse",
+          "--escape",
+          "yes",
+          "--fields",
+          "NAME,TYPE",
+          "connection",
+          "show",
+          "--active",
+        ]),
+      ]);
+      const activeProfiles = new Set(
+        activeOutput
+          .split("\n")
+          .map(parseNmcliFields)
+          .filter((fields) => fields[1] === "802-11-wireless")
+          .map(([name]) => name),
+      );
+      const profileRows = profilesOutput
+        .split("\n")
+        .map(parseNmcliFields)
+        .filter((fields) => fields.length >= 2 && fields[1] === "802-11-wireless")
+        .map(([name]) => name);
+      const profiles: WifiProfile[] = await Promise.all(
+        profileRows.map(async (name) => {
+          const autoConnect = await execAsync([
+            "nmcli",
+            "--get-values",
+            "connection.autoconnect",
+            "connection",
+            "show",
+            "id",
+            name,
+          ]);
+          return {
+            name,
+            autoConnect: autoConnect.trim().toLowerCase() === "yes",
+            active: activeProfiles.has(name),
+          };
+        }),
+      );
+      setSavedNetworks(profiles);
+
+      if (!enabled) {
+        setNetworks([]);
+        setWifiStatus(
+          `Wi-Fi is disabled · ${profiles.length} saved network${profiles.length === 1 ? "" : "s"}`,
+        );
+        return;
+      }
+
+      setWifiStatus("Scanning for nearby networks…");
       const output = await execAsync([
         "nmcli",
         "--terse",
@@ -84,14 +161,31 @@ export default function SettingsApp({
           security: security.trim(),
         }));
       setNetworks(parsed);
+      const connected = parsed.find((network) => network.inUse);
       setWifiStatus(
-        parsed.length
-          ? `${parsed.length} network${parsed.length === 1 ? "" : "s"} found`
-          : "No networks found. Check that Wi-Fi is enabled.",
+        connected
+          ? `Connected to ${connected.ssid} · ${parsed.length} nearby`
+          : parsed.length
+            ? `${parsed.length} networks nearby`
+            : "No networks found.",
       );
     } catch (error) {
       setNetworks([]);
-      setWifiStatus(`Wi-Fi scan failed. Is NetworkManager and nmcli available? ${error}`);
+      setSavedNetworks([]);
+      setWifiStatus(`Wi-Fi controls unavailable: ${error}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const setWifiRadio = async (enabled: boolean) => {
+    setBusy(true);
+    setWifiStatus(enabled ? "Enabling Wi-Fi…" : "Disabling Wi-Fi…");
+    try {
+      await execAsync(["nmcli", "radio", "wifi", enabled ? "on" : "off"]);
+      await refreshNetworks();
+    } catch (error) {
+      setWifiStatus(`Could not change Wi-Fi state: ${error}`);
     } finally {
       setBusy(false);
     }
@@ -125,6 +219,40 @@ export default function SettingsApp({
       await refreshNetworks();
     } catch (error) {
       setWifiStatus(`Could not connect to ${network.ssid}: ${error}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const connectSavedNetwork = async (profile: WifiProfile) => {
+    setBusy(true);
+    setWifiStatus(`Connecting to ${profile.name}…`);
+    try {
+      await execAsync(["nmcli", "connection", "up", "id", profile.name]);
+      setWifiStatus(`Connected to ${profile.name}`);
+      await refreshNetworks();
+    } catch (error) {
+      setWifiStatus(`Could not connect to ${profile.name}: ${error}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const toggleAutoConnect = async (profile: WifiProfile) => {
+    setBusy(true);
+    try {
+      await execAsync([
+        "nmcli",
+        "connection",
+        "modify",
+        "id",
+        profile.name,
+        "connection.autoconnect",
+        profile.autoConnect ? "no" : "yes",
+      ]);
+      await refreshNetworks();
+    } catch (error) {
+      setWifiStatus(`Could not update ${profile.name}: ${error}`);
     } finally {
       setBusy(false);
     }
@@ -194,6 +322,7 @@ export default function SettingsApp({
         <box class="settings-app-tabs" spacing={8}>
           {tabButton("desktop", "Desktop & Bar")}
           {tabButton("wifi", "Wi-Fi")}
+          {tabButton("focus", "Focus Modes")}
           {tabButton("tools", "Tools & Extensions")}
         </box>
         <stack
@@ -218,6 +347,13 @@ export default function SettingsApp({
                 <label class="settings-app-section-title" label="Wi-Fi networks" xalign={0} />
                 <label class="settings-app-muted" label={wifiStatus} xalign={0} />
               </box>
+              <button
+                label={wifiEnabled((enabled) =>
+                  enabled ? "Turn Wi-Fi off" : "Turn Wi-Fi on",
+                )}
+                sensitive={busy((isBusy) => !isBusy)}
+                onClicked={() => setWifiRadio(!wifiEnabled.peek())}
+              />
               <button
                 label={busy((isBusy) => isBusy ? "Working…" : "Refresh")}
                 sensitive={busy((isBusy) => !isBusy)}
@@ -257,6 +393,50 @@ export default function SettingsApp({
                 </For>
               </box>
             </scrolledwindow>
+            <label
+              class="settings-app-section-title"
+              label="Saved networks"
+              xalign={0}
+            />
+            <scrolledwindow vexpand>
+              <box class="settings-app-network-list" orientation={Gtk.Orientation.VERTICAL} spacing={8}>
+                <For each={savedNetworks}>
+                  {(profile) => (
+                    <box class="settings-app-network" spacing={10}>
+                      <box orientation={Gtk.Orientation.VERTICAL} spacing={4} hexpand>
+                        <label
+                          class="settings-app-network-name"
+                          label={`${profile.active ? "●  " : ""}${profile.name}`}
+                          xalign={0}
+                          ellipsize={Pango.EllipsizeMode.END}
+                        />
+                        <label
+                          class="settings-app-muted"
+                          label={profile.autoConnect ? "Automatic connection enabled" : "Manual connection"}
+                          xalign={0}
+                        />
+                      </box>
+                      <button
+                        label="Connect"
+                        sensitive={createComputed(
+                          () => !busy() && wifiEnabled() && !profile.active,
+                        )}
+                        onClicked={() => connectSavedNetwork(profile)}
+                      />
+                      <button
+                        label={profile.autoConnect ? "Auto: on" : "Auto: off"}
+                        sensitive={busy((isBusy) => !isBusy)}
+                        tooltipText="Toggle automatic connection"
+                        onClicked={() => toggleAutoConnect(profile)}
+                      />
+                    </box>
+                  )}
+                </For>
+              </box>
+            </scrolledwindow>
+          </box>
+          <box $type="named" name="focus" class="settings-app-focus">
+            <FocusModes />
           </box>
           <box $type="named" name="tools" class="settings-app-tools">
             <box orientation={Gtk.Orientation.VERTICAL} spacing={8}>

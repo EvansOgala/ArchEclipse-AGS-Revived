@@ -1,26 +1,22 @@
-$background: $background; // Example background color
-$foreground: $foreground; // Example foreground color
-$secondary: $color2; // Example selected background color
-$tertiary: $color3; // Example selected foreground color
-$grey: grey; // Example selected foreground color
+$secondary: mix($color6, $foreground, $phi-percentage);
+$tertiary: mix($color4, $foreground, $phi-percentage);
+$grey: mix($foreground, $background, $phi-percentage);
 
-$red: rgb(169, 69, 69); /* Muted red-orange, with less opacity */
-$green: rgb(153, 255, 153); /* Softer pastel green */
-$blue: rgb(102, 153, 255); /* Lighter desaturated blue */
-$orange: rgb(255, 139, 23); /* Muted peachy orange */
+$red-base: mix(#ef6c79, $color1, 35%);
+$green-base: mix(#72d6a0, $color2, 35%);
+$blue-base: mix(#71a9ff, $color4, 35%);
+$orange-base: mix(#ffad66, $color3, 35%);
+$red: mix($background, $red-base, $phi-percentage);
+$green: mix($background, $green-base, $phi-percentage);
+$blue: mix($background, $blue-base, $phi-percentage);
+$orange: mix($background, $orange-base, $phi-percentage);
 
 $spotify: mix($background, rgb(30, 215, 95), $phi-percentage);
 $spotify-background: rgba($spotify, $phi-percentage);
 $spotify-foreground: mix($foreground, $spotify, $phi-percentage);
 
-$blue: mix($background, $blue, $phi-percentage);
 $blue-background: rgba($blue, $phi-percentage);
-$orange: mix($background, $orange, $phi-percentage);
 $orange-background: rgba($orange, $phi-percentage);
-$red: mix($background, $red, $phi-percentage);
-$green: mix($background, $green, $phi-percentage);
-
-$secondary: mix($secondary, $foreground, $phi-percentage);
 
 $background-mix: mix($background, $color1, $phi-percentage);
 $background-transparent: rgba($background, $OPACITY);
@@ -28,7 +24,7 @@ $background-transparent: rgba($background, $OPACITY);
 $background-secondary: mix($background, $secondary, $phi-percentage);
 $foreground-secondary: mix($foreground, $secondary, $phi-percentage);
 
-$background-semi-transparent: rgba($background, $OPACITY + 0.2);
+$background-semi-transparent: rgba($background, min(1, $OPACITY + 0.2));
 
 $foreground-tertiary: mix($foreground, $tertiary, $phi-percentage);
 $background-tertiary: mix($background, $tertiary, $phi-percentage);

@@ -38,6 +38,7 @@
   }
 
   .now-card-weather,
+  .now-card-productivity,
   .now-card-player,
   .now-card-system {
     padding: 12px;
@@ -62,6 +63,32 @@
     min-width: 30px;
     min-height: 28px;
     padding: 3px 6px;
+  }
+
+  .now-card-timer-status {
+    color: $secondary;
+    font-size: 0.85em;
+  }
+
+  .now-card-timer-controls button {
+    min-height: $SCALE * 2.8;
+    padding: 3px 6px;
+  }
+
+  .now-card-timer-stop {
+    color: $red;
+  }
+
+  .now-card-calendar {
+    @include module;
+    padding: $SCALE * 0.5;
+
+    * {
+      background: transparent;
+      margin: 0;
+      padding: $SCALE * 0.3 0;
+      border: 0;
+    }
   }
 
   .now-card-settings {

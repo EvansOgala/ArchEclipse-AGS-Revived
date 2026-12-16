@@ -97,6 +97,11 @@ function setGlobalTheme(value: boolean) {
     }`,
   ]).then(() => {
     _setGlobalTheme(value);
+  }).catch((error) => {
+    notify({
+      summary: "Theme was not changed",
+      body: error instanceof Error ? error.message : String(error),
+    });
   });
 }
 

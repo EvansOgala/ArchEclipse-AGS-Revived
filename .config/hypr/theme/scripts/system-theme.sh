@@ -16,7 +16,10 @@ is_autovariant_enabled() {
 # Get current theme from system color scheme preference
 get_current_theme() {
     local color_scheme
-    color_scheme=$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null)
+    if ! color_scheme=$(gsettings get org.gnome.desktop.interface color-scheme 2>/dev/null); then
+        echo "dark"
+        return 0
+    fi
     
     # Default to dark if gsettings fails or returns empty
     if [[ -z "$color_scheme" ]]; then
@@ -35,14 +38,25 @@ get_current_theme() {
 # Apply all theme components (cursor, wal, gtk, qt)
 apply_theme_components() {
     # Apply all theme components in parallel for faster execution
-    {
-        "${SCRIPTS_DIR}/cursor-theme.sh" &
-        "${SCRIPTS_DIR}/gtk-theme.sh" &
-        "${SCRIPTS_DIR}/wal-theme.sh" &
-        "${SCRIPTS_DIR}/qt-theme.sh" &
-        "${SCRIPTS_DIR}/icon-theme.sh" &
-        wait
-    } 2>/dev/null
+    local -a pids=()
+    local failed=0
+
+    "${SCRIPTS_DIR}/cursor-theme.sh" & pids+=("$!")
+    "${SCRIPTS_DIR}/gtk-theme.sh" & pids+=("$!")
+    "${SCRIPTS_DIR}/wal-theme.sh" & pids+=("$!")
+    "${SCRIPTS_DIR}/qt-theme.sh" & pids+=("$!")
+    "${SCRIPTS_DIR}/icon-theme.sh" & pids+=("$!")
+
+    for pid in "${pids[@]}"; do
+        if ! wait "$pid"; then
+            failed=1
+        fi
+    done
+
+    if [[ "$failed" == "1" ]]; then
+        echo "One or more theme components failed to apply" >&2
+        return 1
+    fi
     
     echo "All theme components applied successfully"
 }
@@ -54,10 +68,7 @@ switch_theme() {
     
     if is_autovariant_enabled; then
         echo "Manual theme switching is disabled because autovariant is enabled in ${THEME_CONF_FILE}."
-        if command -v notify-send &>/dev/null; then
-            notify-send -u normal "Theme Switch Disabled" "Manual switching is disabled while auto variant is enabled"
-        fi
-        return 0
+        return 1
     fi
     
     current_theme=$(get_current_theme)
