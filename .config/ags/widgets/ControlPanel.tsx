@@ -8,6 +8,7 @@ import {
 import { Accessor, createBinding, createComputed, createState } from "ags";
 import { execAsync } from "ags/process";
 import GLib from "gi://GLib";
+import { notify } from "../utils/notification";
 
 import Notifd from "gi://AstalNotifd";
 import { Gtk } from "ags/gtk4";

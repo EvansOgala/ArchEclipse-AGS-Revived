@@ -1,4 +1,4 @@
-import { For, With, createState } from "ags";
+import { For, createState } from "ags";
 import { Gtk } from "ags/gtk4";
 import {
   activateFocusMode,
@@ -135,13 +135,9 @@ export default function FocusModes() {
       </box>
       <scrolledwindow vexpand>
         <box orientation={Gtk.Orientation.VERTICAL} spacing={10}>
-          <With value={focusModes}>
-            {(modes) => (
-              <For each={modes}>
-                {(mode) => <FocusModeCard mode={mode} />}
-              </For>
-            )}
-          </With>
+          <For each={focusModes}>
+            {(mode) => <FocusModeCard mode={mode} />}
+          </For>
         </box>
       </scrolledwindow>
     </box>
